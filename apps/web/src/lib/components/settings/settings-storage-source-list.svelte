@@ -33,6 +33,7 @@
   import {
     autoReplication$,
     database,
+    webDavStorageSource$,
     fsStorageSource$,
     gDriveStorageSource$,
     isOnline$,
@@ -72,6 +73,9 @@
         break;
       case StorageKey.ONEDRIVE:
         configuredIsSourceDefault = name === $oneDriveStorageSource$;
+        break;
+      case StorageKey.WEBDAV:
+        configuredIsSourceDefault = name === $webDavStorageSource$;
         break;
       case StorageKey.FS:
         configuredIsSourceDefault = name === $fsStorageSource$;
@@ -258,7 +262,12 @@
           {@const storageSourceIsSourceDefault = isStorageSourceDefault(
             storageSource.name,
             storageSource.type,
-            [$gDriveStorageSource$, $oneDriveStorageSource$, $fsStorageSource$]
+            [
+              $gDriveStorageSource$,
+              $oneDriveStorageSource$,
+              $fsStorageSource$,
+              $webDavStorageSource$
+            ]
           )}
           <div class="flex flex-col">
             <div class="flex">

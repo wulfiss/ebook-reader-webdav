@@ -32,6 +32,7 @@ worker.addEventListener('activate', (event) => {
 });
 
 worker.addEventListener('fetch', (event) => {
+  if (event.request.headers.has('authorization') || event.request.cache === 'no-store') return;
   if (event.request.method !== 'GET' || event.request.headers.has('range')) return;
 
   const url = new URL(event.request.url);

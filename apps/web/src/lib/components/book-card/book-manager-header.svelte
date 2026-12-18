@@ -25,6 +25,7 @@
     booklistSortOptions$,
     cacheStorageData$,
     fileCountData$,
+    webDavStorageSource$,
     fsStorageSource$,
     gDriveStorageSource$,
     isOnline$,
@@ -125,6 +126,15 @@
             {
               label: 'OneDrive',
               key: StorageKey.ONEDRIVE,
+              requiresConnectivity: true
+            }
+          ]
+        : []),
+      ...(isStorageSourceAvailable(StorageKey.WEBDAV, $webDavStorageSource$, window)
+        ? [
+            {
+              label: 'WebDAV',
+              key: StorageKey.WEBDAV,
               requiresConnectivity: true
             }
           ]

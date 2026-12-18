@@ -13,12 +13,14 @@ import { FilesystemStorageHandler } from '$lib/data/storage/handler/filesystem-h
 import { GDriveStorageHandler } from '$lib/data/storage/handler/gdrive-handler';
 import { MergeMode } from '$lib/data/merge-mode';
 import { OneDriveStorageHandler } from '$lib/data/storage/handler/onedrive-handler';
+import { WebDavStorageHandler } from './handler/webdav-handler';
 import { ReplicationSaveBehavior } from '$lib/functions/replication/replication-options';
 
 let backupStorageHandler: BackupStorageHandler;
 let browserStorageHandler: BrowserStorageHandler;
 let gDriveStorageHandler: GDriveStorageHandler;
 let oneDriveStorageHandler: OneDriveStorageHandler;
+let webDavManager: WebDavStorageHandler;
 let fsStorageHandler: FilesystemStorageHandler;
 
 export function getStorageHandler(
@@ -151,6 +153,23 @@ export function getStorageHandler(
       );
 
       return oneDriveStorageHandler;
+    case StorageKey.WEBDAV: {
+      const handler =
+        storageSourceName === ''
+          ? (webDavManager ??= new WebDavStorageHandler(window))
+          : new WebDavStorageHandler(window);
+      handler.updateSettings(
+        window,
+        isForBrowser,
+        saveBehavior,
+        statisticsMergeMode,
+        readingGoalsMergeMode,
+        cacheStorageData,
+        askForStorageUnlock,
+        storageSourceName
+      );
+      return handler;
+    }
     case StorageKey.FS:
       fsStorageHandler = fsStorageHandler || new FilesystemStorageHandler(window, StorageKey.FS);
       fsStorageHandler.updateSettings(

@@ -39,7 +39,7 @@ export function createWebDavClient(endpoint: string, username: string, token: st
       ...options,
       method,
       headers,
-      credentials: 'omit',
+      credentials: 'same-origin',
       redirect: 'error',
       cache: 'no-store',
       referrerPolicy: 'no-referrer'
@@ -50,7 +50,36 @@ export function createWebDavClient(endpoint: string, username: string, token: st
     return result;
   }
 
+  async function remove(path: string[], etag: string, signal?: AbortSignal) {
+    if (!path.length || !/^"[^"\r\n]*"$/.test(etag)) throw new Error('Missing strong WebDAV ETag');
+    await request('DELETE', path, { signal, headers: { 'If-Match': etag } }, [200, 204]);
+  }
+
   return {
+    remove,
+    async indexes(signal?: AbortSignal) {
+      const response = await this.list([], signal);
+      const xml = new DOMParser().parseFromString(await response.text(), 'application/xml');
+      if (
+        xml.documentElement.namespaceURI !== 'DAV:' ||
+        xml.documentElement.localName !== 'multistatus'
+      ) {
+        throw new Error('Expected a WebDAV multistatus document');
+      }
+      const names = new Set<string>();
+      for (const item of xml.getElementsByTagNameNS('DAV:', 'response')) {
+        const href = item.getElementsByTagNameNS('DAV:', 'href')[0]?.textContent;
+        if (!href) continue;
+        // Only use a validated basename. Never follow server-provided URLs with credentials.
+        const name = decodeURIComponent(new URL(href, root).pathname.split('/').pop() || '');
+        if (/^ttu-v1-[a-f0-9]{64}\.json$/.test(name)) names.add(name);
+      }
+      return [...names];
+    },
+    async optional(path: string[], signal?: AbortSignal) {
+      const response = await request('GET', path, { signal }, [200, 404]);
+      return response.status === 404 ? undefined : response;
+    },
     // Return the raw multistatus response for the storage adapter to parse.
     list(path: string[] = [], signal?: AbortSignal) {
       return request(

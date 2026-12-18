@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { createWebDavClient } from '$lib/data/storage/webdav-client';
   import { browser } from '$app/environment';
   import DialogTemplate from '$lib/components/dialog-template.svelte';
   import Ripple from '$lib/components/ripple.svelte';
@@ -47,6 +48,25 @@
   let storageSourceIsSyncTarget = configuredIsSyncTarget || false;
   let storageSourceIsSourceDefault = configuredIsStorageSourceDefault || false;
   let storageSourceType = configuredType || StorageKey.GDRIVE;
+  let webDavUrl = configuredRemoteData?.webDavUrl || '';
+  let testResult = '';
+  let testing = false;
+  async function testWebDav() {
+    testing = true;
+    testResult = '';
+    try {
+      await createWebDavClient(
+        webDavUrl,
+        storageSourceClientId,
+        storageSourceClientSecret
+      ).indexes();
+      testResult = 'Connected. Folder listing succeeded.';
+    } catch {
+      testResult = 'Cannot list folder. Check the URL, app token, HTTPS and CORS settings.';
+    } finally {
+      testing = false;
+    }
+  }
   let storageSourceClientId = configuredRemoteData?.clientId || '';
   let storageSourceClientSecret = configuredRemoteData?.clientSecret || '';
   let directoryHandle: FileSystemDirectoryHandle | undefined = configuredFSData?.directoryHandle;
@@ -55,6 +75,7 @@
     (passwordManagerAvailable && configuredStoredInManager) || false;
   let storageSourceEncryptionDisabled = configuredEncryptionDisabled || false;
   let storageSourceTypes = [
+    { key: StorageKey.WEBDAV, label: 'WebDAV' },
     { key: StorageKey.GDRIVE, label: 'GDrive' },
     { key: StorageKey.ONEDRIVE, label: 'OneDrive' }
   ];
@@ -126,6 +147,11 @@
     }
 
     try {
+      if (storageSourceType === StorageKey.WEBDAV) {
+        createWebDavClient(webDavUrl, storageSourceClientId, storageSourceClientSecret);
+        if (storageSourceEncryptionDisabled || !pwConfirmElm.value)
+          throw new Error('Set a local encryption password');
+      }
       let storageSourceData;
       let credentialsChanged = false;
       let invalidateToken = false;
@@ -153,6 +179,8 @@
         storageSourceData = { directoryHandle, fsPath: handleFsPath };
       } else {
         credentialsChanged =
+          storageSourceType !== configuredType ||
+          webDavUrl !== (configuredRemoteData?.webDavUrl || '') ||
           storageSourceClientId !== configuredRemoteData?.clientId ||
           storageSourceClientSecret !== configuredRemoteData?.clientSecret;
         invalidateToken = !storageSourceClientSecret || credentialsChanged;
@@ -176,6 +204,7 @@
           storageSourceData = await encrypt(
             window,
             JSON.stringify({
+              ...(storageSourceType === StorageKey.WEBDAV ? { webDavUrl } : {}),
               clientId: storageSourceClientId,
               clientSecret: storageSourceClientSecret,
               refreshToken: invalidateToken ? '' : storageSourceRefreshToken
@@ -268,17 +297,19 @@
       <input id="cbx-source" type="checkbox" bind:checked={storageSourceIsSyncTarget} />
       <label for="cbx-source" class="ml-2 mr-6">Is Sync Target</label>
       <input id="cbx-manager" type="checkbox" bind:checked={storageSourceIsSourceDefault} />
-      <label for="cbx-source" class="ml-2">Is Source Default</label>
+      <label for="cbx-manager" class="ml-2">Is Source Default</label>
     </div>
     <select
       class="my-4"
+      disabled={!!configuredType}
       bind:value={storageSourceType}
       on:change={() => {
+        storageSourceClientId = '';
+        storageSourceClientSecret = '';
+        storageSourceEncryptionDisabled = false;
+        testResult = '';
         if (storageSourceType === StorageKey.FS) {
-          storageSourceClientId = '';
-          storageSourceClientSecret = '';
           storageSourceStoredInManager = false;
-          storageSourceEncryptionDisabled = false;
         } else {
           directoryHandle = undefined;
           handleFsPath = '';
@@ -298,13 +329,53 @@
       </button>
       <div class="my-4 text-center">{handleFsPath || 'Nothing selected'}</div>
     {:else}
-      <input required type="text" placeholder="Client ID" bind:value={storageSourceClientId} />
-      <input
-        class="mt-4"
-        type="text"
-        placeholder="Client Secret"
-        bind:value={storageSourceClientSecret}
-      />
+      {#if storageSourceType === StorageKey.WEBDAV}
+        <p class="mb-2 text-sm">
+          Use a dedicated, existing WebDAV folder. Select Is Source Default to show WebDAV in the
+          book manager.
+        </p>
+        <input
+          required
+          type="url"
+          placeholder="WebDAV folder URL"
+          bind:value={webDavUrl}
+          on:input={() => {
+            testResult = '';
+            storageSourceClientSecret = '';
+          }}
+        />
+        <input
+          class="mt-4"
+          required
+          placeholder="WebDAV username"
+          bind:value={storageSourceClientId}
+          on:input={() => (testResult = '')}
+        />
+        <input
+          class="mt-4"
+          required
+          type="password"
+          placeholder="App token"
+          autocomplete="new-password"
+          bind:value={storageSourceClientSecret}
+          on:input={() => (testResult = '')}
+        />
+        <button class={buttonClasses} disabled={testing} on:click={testWebDav}
+          >Test connection</button
+        >
+        <p role="status">{testResult}</p>
+        <p class="mt-4 text-sm">
+          Choose a separate password to encrypt these credentials on this device.
+        </p>
+      {:else}
+        <input required type="text" placeholder="Client ID" bind:value={storageSourceClientId} />
+        <input
+          class="mt-4"
+          type="text"
+          placeholder="Client Secret"
+          bind:value={storageSourceClientSecret}
+        />
+      {/if}
       <input
         class="mt-4"
         type="password"
@@ -336,21 +407,23 @@
           <label for="cbx-store-in-manager" class="ml-2 mr-6">Store in Password Manager</label>
         </div>
       {/if}
-      <div class="mt-4">
-        <input
-          id="cbx-disable-encryption"
-          type="checkbox"
-          bind:checked={storageSourceEncryptionDisabled}
-          on:change={() => {
-            if (storageSourceEncryptionDisabled) {
-              storageSourceStoredInManager = false;
-              pwElm.value = '';
-              pwConfirmElm.value = '';
-            }
-          }}
-        />
-        <label for="cbx-disable-encryption" class="ml-2 mr-6">Disable Password Encryption</label>
-      </div>
+      {#if storageSourceType !== StorageKey.WEBDAV}
+        <div class="mt-4">
+          <input
+            id="cbx-disable-encryption"
+            type="checkbox"
+            bind:checked={storageSourceEncryptionDisabled}
+            on:change={() => {
+              if (storageSourceEncryptionDisabled) {
+                storageSourceStoredInManager = false;
+                pwElm.value = '';
+                pwConfirmElm.value = '';
+              }
+            }}
+          />
+          <label for="cbx-disable-encryption" class="ml-2 mr-6">Disable Password Encryption</label>
+        </div>
+      {/if}
     {/if}
     {#if storageSourceStoredInManager || storageSourceEncryptionDisabled}
       <div class="flex items-center my-4 max-w-xs">

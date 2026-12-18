@@ -7,6 +7,7 @@
 export enum StorageKey {
   BACKUP = 'backup',
   BROWSER = 'browser',
+  WEBDAV = 'webdav',
   FS = 'fs',
   GDRIVE = 'gdrive',
   ONEDRIVE = 'onedrive'

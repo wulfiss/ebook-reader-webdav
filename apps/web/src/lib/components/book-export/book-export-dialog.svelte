@@ -11,6 +11,7 @@
     storageSource$
   } from '$lib/data/storage/storage-view';
   import {
+    webDavStorageSource$,
     fsStorageSource$,
     gDriveStorageSource$,
     lastExportedTarget$,
@@ -41,6 +42,15 @@
               ...getStorageIconData(StorageKey.ONEDRIVE),
               source: StorageKey.ONEDRIVE,
               label: 'OneDrive'
+            }
+          ]
+        : []),
+      ...(isStorageSourceAvailable(StorageKey.WEBDAV, $webDavStorageSource$, window)
+        ? [
+            {
+              ...getStorageIconData(StorageKey.WEBDAV),
+              source: StorageKey.WEBDAV,
+              label: 'WebDAV'
             }
           ]
         : []),

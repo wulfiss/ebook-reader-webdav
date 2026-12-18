@@ -9,7 +9,12 @@ import {
   StorageSourceDefault,
   internalStorageSourceName
 } from '$lib/data/storage/storage-types';
-import { fsStorageSource$, gDriveStorageSource$, oneDriveStorageSource$ } from '$lib/data/store';
+import {
+  webDavStorageSource$,
+  fsStorageSource$,
+  gDriveStorageSource$,
+  oneDriveStorageSource$
+} from '$lib/data/store';
 
 import type { BooksDbStorageSource } from '$lib/data/database/books-db/versions/books-db';
 import StorageUnlock from '$lib/components/storage-unlock.svelte';
@@ -47,6 +52,7 @@ export interface FsHandle {
 }
 
 export interface RemoteContext {
+  webDavUrl?: string;
   clientId: string;
   clientSecret: string;
   refreshToken?: string;
@@ -77,6 +83,9 @@ export function setStorageSourceDefault(name: string, type: StorageKey) {
     case StorageKey.ONEDRIVE:
       oneDriveStorageSource$.next(name || StorageSourceDefault.ONEDRIVE_DEFAULT);
       break;
+    case StorageKey.WEBDAV:
+      webDavStorageSource$.next(name);
+      break;
     case StorageKey.FS:
       fsStorageSource$.next(name);
       break;
@@ -84,7 +93,11 @@ export function setStorageSourceDefault(name: string, type: StorageKey) {
       break;
   }
 
-  if (!name && type === StorageKey.FS) {
+  if (
+    !name &&
+    (type === StorageKey.FS || type === StorageKey.WEBDAV) &&
+    storageSource$.getValue() === type
+  ) {
     storageSource$.next(StorageKey.BROWSER);
   }
 }
