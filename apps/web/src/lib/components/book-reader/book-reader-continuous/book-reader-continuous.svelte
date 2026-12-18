@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { run, nonpassive } from 'svelte/legacy';
+
   import { browser } from '$app/env';
   import {
     nextChapter$,
@@ -49,87 +51,93 @@
   import { horizontalMouseWheel } from './horizontal-mouse-wheel';
   import { PageManagerContinuous } from './page-manager-continuous';
 
-  export let htmlContent: string;
+  interface Props {
+    htmlContent: string;
+    width: number;
+    height: number;
+    verticalMode: boolean;
+    fontFeatureSettings: string;
+    verticalTextOrientation: string;
+    prioritizeReaderStyles: boolean;
+    enableTextJustification: boolean;
+    enableTextWrapPretty: boolean;
+    fontColor: string;
+    backgroundColor: string;
+    hintFuriganaFontColor: string;
+    hintFuriganaShadowColor: string;
+    fontFamilyGroupOne: string;
+    fontFamilyGroupTwo: string;
+    fontWeight: number | null;
+    fontSize: number;
+    lineHeight: number;
+    textIndentation: number;
+    textMarginMode: TextMarginMode;
+    textMarginValue: number;
+    hideSpoilerImage: boolean;
+    hideFurigana: boolean;
+    furiganaStyle: FuriganaStyle;
+    secondDimensionMaxValue: number;
+    firstDimensionMargin: number;
+    autoPositionOnResize: boolean;
+    autoBookmark: boolean;
+    autoBookmarkTime: number;
+    loadingState: boolean;
+    multiplier: number;
+    bookmarkData: Promise<BooksDbBookmarkData | undefined>;
+    exploredCharCount: number;
+    bookCharCount: number;
+    autoScroller: AutoScroller | undefined;
+    bookmarkManager: BookmarkManager | undefined;
+    pageManager: PageManager | undefined;
+    customReadingPoint: number;
+    customReadingPointLeft: number;
+    customReadingPointTop: number;
+    customReadingPointScrollOffset: number;
+  }
 
-  export let width: number;
-
-  export let height: number;
-
-  export let verticalMode: boolean;
-
-  export let fontFeatureSettings: string;
-
-  export let verticalTextOrientation: string;
-
-  export let prioritizeReaderStyles: boolean;
-
-  export let enableTextJustification: boolean;
-
-  export let enableTextWrapPretty: boolean;
-
-  export let fontColor: string;
-
-  export let backgroundColor: string;
-
-  export let hintFuriganaFontColor: string;
-
-  export let hintFuriganaShadowColor: string;
-
-  export let fontFamilyGroupOne: string;
-
-  export let fontFamilyGroupTwo: string;
-
-  export let fontWeight: number | null;
-
-  export let fontSize: number;
-
-  export let lineHeight: number;
-
-  export let textIndentation: number;
-
-  export let textMarginMode: TextMarginMode;
-
-  export let textMarginValue: number;
-
-  export let hideSpoilerImage: boolean;
-
-  export let hideFurigana: boolean;
-
-  export let furiganaStyle: FuriganaStyle;
-
-  export let secondDimensionMaxValue: number;
-
-  export let firstDimensionMargin: number;
-
-  export let autoPositionOnResize: boolean;
-
-  export let autoBookmark: boolean;
-
-  export let autoBookmarkTime: number;
-
-  export let loadingState: boolean;
-
-  export let multiplier: number;
-
-  export let bookmarkData: Promise<BooksDbBookmarkData | undefined>;
-
-  export let exploredCharCount: number;
-
-  export let bookCharCount: number;
-
-  export let autoScroller: AutoScroller | undefined;
-
-  export let bookmarkManager: BookmarkManager | undefined;
-
-  export let pageManager: PageManager | undefined;
-
-  export let customReadingPoint: number;
-
-  export let customReadingPointLeft: number;
-
-  export let customReadingPointTop: number;
-
-  export let customReadingPointScrollOffset: number;
+  let {
+    htmlContent,
+    width,
+    height,
+    verticalMode,
+    fontFeatureSettings,
+    verticalTextOrientation,
+    prioritizeReaderStyles,
+    enableTextJustification,
+    enableTextWrapPretty,
+    fontColor,
+    backgroundColor,
+    hintFuriganaFontColor,
+    hintFuriganaShadowColor,
+    fontFamilyGroupOne,
+    fontFamilyGroupTwo,
+    fontWeight,
+    fontSize,
+    lineHeight,
+    textIndentation,
+    textMarginMode,
+    textMarginValue,
+    hideSpoilerImage,
+    hideFurigana,
+    furiganaStyle,
+    secondDimensionMaxValue,
+    firstDimensionMargin,
+    autoPositionOnResize,
+    autoBookmark,
+    autoBookmarkTime,
+    loadingState,
+    multiplier,
+    bookmarkData,
+    exploredCharCount = $bindable(),
+    bookCharCount = $bindable(),
+    autoScroller = $bindable(),
+    bookmarkManager = $bindable(),
+    pageManager = $bindable(),
+    customReadingPoint,
+    customReadingPointLeft = $bindable(),
+    customReadingPointTop = $bindable(),
+    customReadingPointScrollOffset = $bindable()
+  }: Props = $props();
 
   const dispatch = createEventDispatcher<{
     bookmark: void;
@@ -137,29 +145,30 @@
     trackerPause: void;
   }>();
 
-  let allowDisplay = false;
+  let allowDisplay = $state(false);
 
-  let contentEl: HTMLElement | undefined;
+  let contentEl: HTMLElement | undefined = $state();
 
-  let calculator: CharacterStatsCalculator | undefined;
+  let calculator: CharacterStatsCalculator | undefined = $state();
 
-  let contentReadyEvent = {};
+  let contentReadyEvent = $state({});
 
-  let autoScrollerConcrete: AutoScrollerContinuous | undefined;
+  let autoScrollerConcrete: AutoScrollerContinuous | undefined = $state();
 
-  let bookmarkManagerConcrete: BookmarkManagerContinuous | undefined;
+  let bookmarkManagerConcrete: BookmarkManagerContinuous | undefined = $state();
 
-  let pageManagerConcrete: PageManagerContinuous | undefined;
+  let pageManagerConcrete: PageManagerContinuous | undefined = $state();
 
-  let bookmarkPos: BookmarkPosData | undefined;
+  let bookmarkPos: BookmarkPosData | undefined = $state();
 
-  let scrollWhenReady: boolean;
+  let scrollWhenReady: boolean = $state(false);
 
   let prevIntendedCharCount = 0;
 
-  let isResizeScroll = false;
+  let isResizeScroll = $state(false);
 
-  let bookmarkAdjustment = window.matchMedia('(min-width: 640px)').matches ? '0.5rem' : '0.25rem';
+  const baseAdjustment = window.matchMedia('(min-width: 640px)').matches ? '0.5rem' : '0.25rem';
+  let bookmarkAdjustment = $state(baseAdjustment);
 
   let fontLoadingAdded = false;
 
@@ -180,83 +189,6 @@
   let scrollAdjustment = 0;
 
   let willNavigate = false;
-
-  $: fullLengthDimension = verticalMode ? 'height' : 'width';
-
-  $: modifyingDimension = verticalMode ? 'width' : 'height';
-
-  $: boundSide = verticalMode ? (['left', 'right'] as const) : (['top', 'bottom'] as const);
-
-  $: width$.next(width);
-
-  $: height$.next(height);
-
-  $: maxHeight = verticalMode && secondDimensionMaxValue ? secondDimensionMaxValue : undefined;
-
-  $: if (secondDimensionMaxValue && contentEl) {
-    const dimensionAdjustment = Number(
-      getComputedStyle(contentEl)[verticalMode ? 'marginTop' : 'marginRight'].replace(/px$/, '')
-    );
-
-    bookmarkAdjustment = `min(max(calc(${`${dimensionAdjustment}px - ${bookmarkAdjustment}`}), ${bookmarkAdjustment}), ${
-      dimensionAdjustment ? `${dimensionAdjustment}px` : bookmarkAdjustment
-    })`;
-  }
-
-  $: {
-    if (htmlContent) {
-      scrollWhenReady = true;
-    }
-  }
-
-  $: {
-    if (calculator && width && height && !loadingState) {
-      const c = calculator;
-      requestAnimationFrame(() => {
-        onContentDisplayChange(c);
-      });
-    }
-  }
-
-  $: {
-    if (autoScrollerConcrete) {
-      autoScrollerConcrete.multiplier = multiplier;
-      autoScrollerConcrete.verticalMode = verticalMode;
-    }
-  }
-
-  $: {
-    if (browser && calculator) {
-      bookmarkManagerConcrete =
-        browser &&
-        calculator &&
-        new BookmarkManagerContinuous(calculator, window, firstDimensionMargin || 0);
-      bookmarkManager = bookmarkManagerConcrete;
-    }
-  }
-
-  $: {
-    if (contentReadyEvent) {
-      bookmarkPos = undefined;
-      bookmarkData.then((data) => {
-        if (!data) return;
-        bookmarkPos = bookmarkManagerConcrete?.getBookmarkBarPosition(data);
-      });
-    }
-  }
-
-  $: {
-    if (browser) {
-      pageManagerConcrete = new PageManagerContinuous(verticalMode, firstDimensionMargin, window);
-      pageManager = pageManagerConcrete;
-    }
-  }
-
-  $: if ($customReadingPointEnabled$ && contentEl && Number.isFinite(customReadingPoint)) {
-    updateCustomReadingPointPosition();
-    onScroll();
-    updateSectionProgress();
-  }
 
   /** Experimental Code - May be removed any time without warning */
   onMount(() => document.addEventListener('ttu-action', handleAction, false));
@@ -652,6 +584,81 @@
       );
     }
   });
+  let fullLengthDimension = $derived(verticalMode ? 'height' : 'width');
+  let modifyingDimension = $derived(verticalMode ? 'width' : 'height');
+  let boundSide = $derived(
+    verticalMode ? (['left', 'right'] as const) : (['top', 'bottom'] as const)
+  );
+  run(() => {
+    width$.next(width);
+  });
+  run(() => {
+    height$.next(height);
+  });
+  let maxHeight = $derived(
+    verticalMode && secondDimensionMaxValue ? secondDimensionMaxValue : undefined
+  );
+  run(() => {
+    if (secondDimensionMaxValue && contentEl) {
+      const dimensionAdjustment = Number(
+        getComputedStyle(contentEl)[verticalMode ? 'marginTop' : 'marginRight'].replace(/px$/, '')
+      );
+
+      bookmarkAdjustment = `min(max(calc(${`${dimensionAdjustment}px - ${baseAdjustment}`}), ${baseAdjustment}), ${
+        dimensionAdjustment ? `${dimensionAdjustment}px` : baseAdjustment
+      })`;
+    }
+  });
+  run(() => {
+    if (htmlContent) {
+      scrollWhenReady = true;
+    }
+  });
+  run(() => {
+    if (calculator && width && height && !loadingState) {
+      const c = calculator;
+      requestAnimationFrame(() => {
+        onContentDisplayChange(c);
+      });
+    }
+  });
+  run(() => {
+    if (autoScrollerConcrete) {
+      autoScrollerConcrete.multiplier = multiplier;
+      autoScrollerConcrete.verticalMode = verticalMode;
+    }
+  });
+  run(() => {
+    if (browser && calculator) {
+      bookmarkManagerConcrete =
+        browser &&
+        calculator &&
+        new BookmarkManagerContinuous(calculator, window, firstDimensionMargin || 0);
+      bookmarkManager = bookmarkManagerConcrete;
+    }
+  });
+  run(() => {
+    if (contentReadyEvent) {
+      bookmarkPos = undefined;
+      bookmarkData.then((data) => {
+        if (!data) return;
+        bookmarkPos = bookmarkManagerConcrete?.getBookmarkBarPosition(data);
+      });
+    }
+  });
+  run(() => {
+    if (browser) {
+      pageManagerConcrete = new PageManagerContinuous(verticalMode, firstDimensionMargin, window);
+      pageManager = pageManagerConcrete;
+    }
+  });
+  run(() => {
+    if ($customReadingPointEnabled$ && contentEl && Number.isFinite(customReadingPoint)) {
+      updateCustomReadingPointPosition();
+      onScroll();
+      updateSectionProgress();
+    }
+  });
 </script>
 
 <div
@@ -710,14 +717,14 @@
     class:inset-x-0={!verticalMode}
     style:background-color={backgroundColor}
     style="{fullLengthDimension}: 100%; {modifyingDimension}: {firstDimensionMargin}px; {boundSide[0]}: 0"
-  />
+  ></div>
   <div
     class="fixed z-[5]"
     class:inset-y-0={verticalMode}
     class:inset-x-0={!verticalMode}
     style:background-color={backgroundColor}
     style="{fullLengthDimension}: 100%; {modifyingDimension}: {firstDimensionMargin}px; {boundSide[1]}: 0"
-  />
+  ></div>
 {/if}
 
 {#if bookmarkPos}
@@ -753,16 +760,21 @@
 {/if}
 
 <svelte:body
-  on:wheel|nonpassive={onWheel}
-  on:mousedown={(e) => {
+  use:nonpassive={[
+    'wheel',
+    () => (event: Event) => {
+      if (event instanceof WheelEvent) onWheel(event);
+    }
+  ]}
+  onmousedown={(e) => {
     if ($disableWheelNavigation$ && e.button === 1) {
       e.preventDefault();
     }
   }}
 />
 <svelte:window
-  on:scroll={onScroll}
-  on:resize={() => {
+  onscroll={onScroll}
+  onresize={() => {
     if (autoPositionOnResize) {
       isResizeScroll = true;
     }

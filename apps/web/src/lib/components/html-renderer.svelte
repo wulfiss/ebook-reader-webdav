@@ -1,14 +1,15 @@
 <script lang="ts">
-  import { afterUpdate, createEventDispatcher } from 'svelte';
+  import { untrack, createEventDispatcher } from 'svelte';
 
-  export let html: string;
+  let { html }: { html: string } = $props();
 
   const dispatch = createEventDispatcher<{
     load: void;
   }>();
 
-  afterUpdate(() => {
-    dispatch('load');
+  $effect(() => {
+    void html;
+    untrack(() => dispatch('load'));
   });
 </script>
 

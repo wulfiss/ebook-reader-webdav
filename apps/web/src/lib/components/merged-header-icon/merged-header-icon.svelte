@@ -9,16 +9,25 @@
   import { pagePath } from '$lib/data/env';
   import { dummyFn } from '$lib/functions/utils';
 
-  export let leavePageLink = '';
-  export let items = [mergeEntries.MANAGE, mergeEntries.SETTINGS, mergeEntries.BUG_REPORT];
-  export let mergeTo = mergeEntries.MANAGE;
-  export let disableRouteNavigation = false;
+  interface Props {
+    leavePageLink?: string;
+    items?: (typeof mergeEntries)[keyof typeof mergeEntries][];
+    mergeTo?: (typeof mergeEntries)[keyof typeof mergeEntries];
+    disableRouteNavigation?: boolean;
+  }
+
+  let {
+    leavePageLink = $bindable(''),
+    items = [mergeEntries.MANAGE, mergeEntries.SETTINGS, mergeEntries.BUG_REPORT],
+    mergeTo = mergeEntries.MANAGE,
+    disableRouteNavigation = false
+  }: Props = $props();
 
   const dispatch = createEventDispatcher<{ action: string }>();
 
   const actionItems = items.filter((item) => item.routeId !== page.route.id);
 
-  let menuElm: Popover;
+  let menuElm = $state<Popover>()!;
 
   function handleActionMenuItem(target: string) {
     dispatch('action', target);
@@ -57,8 +66,8 @@
         role="button"
         title={actionItem.title}
         class={baseIconClasses}
-        on:click={() => handleActionMenuItem(actionItem.label)}
-        on:keyup={dummyFn}
+        onclick={() => handleActionMenuItem(actionItem.label)}
+        onkeyup={dummyFn}
       >
         <Fa icon={actionItem.icon} />
       </div>
@@ -71,23 +80,27 @@
       yOffset={0}
       bind:this={menuElm}
     >
-      <div slot="icon" class={baseIconClasses}>
-        <Fa icon={mergeTo.icon} />
-      </div>
-      <div class="w-40 bg-gray-700 md:w-32" slot="content">
-        {#each actionItems as actionItem (actionItem.label)}
-          <div
-            tabindex="0"
-            role="button"
-            class="px-4 py-2 text-sm hover:bg-white hover:text-gray-700"
-            title={actionItem.title}
-            on:click={() => handleActionMenuItem(actionItem.label)}
-            on:keyup={dummyFn}
-          >
-            {actionItem.label}
-          </div>
-        {/each}
-      </div>
+      {#snippet icon()}
+        <div class={baseIconClasses}>
+          <Fa icon={mergeTo.icon} />
+        </div>
+      {/snippet}
+      {#snippet content()}
+        <div class="w-40 bg-gray-700 md:w-32">
+          {#each actionItems as actionItem (actionItem.label)}
+            <div
+              tabindex="0"
+              role="button"
+              class="px-4 py-2 text-sm hover:bg-white hover:text-gray-700"
+              title={actionItem.title}
+              onclick={() => handleActionMenuItem(actionItem.label)}
+              onkeyup={dummyFn}
+            >
+              {actionItem.label}
+            </div>
+          {/each}
+        </div>
+      {/snippet}
     </Popover>
   </div>
 {/if}

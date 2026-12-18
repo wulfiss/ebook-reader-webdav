@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { run } from 'svelte/legacy';
+
   import BookExportIcon from '$lib/components/book-export/book-export-icon.svelte';
   import { StorageDataType, StorageKey } from '$lib/data/storage/storage-types';
   import type { StorageIconElement } from '$lib/data/storage/storage-view';
@@ -6,15 +8,21 @@
   import { isOnlineSourceAvailable } from '$lib/functions/utils';
   import { onMount } from 'svelte';
 
-  export let icons: StorageIconElement[];
-  export let target: StorageKey;
-  export let dataToReplicate: StorageDataType[];
-
-  $: if (!isOnlineSourceAvailable($isOnline$, target)) {
-    target = icons.find((icon) => icon.source === StorageKey.BACKUP)
-      ? StorageKey.BACKUP
-      : StorageKey.BROWSER;
+  interface Props {
+    icons: StorageIconElement[];
+    target: StorageKey;
+    dataToReplicate: StorageDataType[];
   }
+
+  let { icons, target = $bindable(), dataToReplicate = $bindable() }: Props = $props();
+
+  run(() => {
+    if (!isOnlineSourceAvailable($isOnline$, target)) {
+      target = icons.find((icon) => icon.source === StorageKey.BACKUP)
+        ? StorageKey.BACKUP
+        : StorageKey.BROWSER;
+    }
+  });
 
   onMount(() => {
     if (!icons.find((icon) => icon.source === target)) {
@@ -31,7 +39,7 @@
       {...icon}
       {disabled}
       selected={icon.source === target}
-      on:click={() => {
+      onclick={() => {
         if (!disabled) {
           target = icon.source;
         }

@@ -44,21 +44,16 @@
   import { dummyFn } from '$lib/functions/utils';
   import Fa from 'svelte-fa';
 
-  export let storageSources: BooksDbStorageSource[];
-
-  let listLoading = true;
-  let listTooltip = 'Allows you to add a custom set of credentials';
-
-  $: if (storageSources) {
-    listLoading = false;
+  interface Props {
+    storageSources: BooksDbStorageSource[];
   }
 
-  $: fileSystemAvailable = browser && 'showDirectoryPicker' in window;
+  let { storageSources }: Props = $props();
 
-  $: if (fileSystemAvailable) {
-    listTooltip += ' or filesystem access';
-  }
-
+  const listLoading = $derived(!storageSources);
+  const listTooltip =
+    'Configure WebDAV, cloud credentials' +
+    (browser && 'showDirectoryPicker' in window ? ' or filesystem access' : '');
   function isSyncTarget(name: string, referenceName: string) {
     return name === referenceName;
   }
@@ -225,14 +220,18 @@
         <span class="capitalize">Storage Sources</span>
       </h1>
       <Popover contentText={listTooltip} contentStyles="padding: 0.5rem;">
-        <Fa icon={faCircleQuestion} slot="icon" class="mx-2" />
+        {#snippet icon()}
+          <Fa icon={faCircleQuestion} class="mx-2" />
+        {/snippet}
       </Popover>
       {#if $autoReplication$ !== AutoReplicationType.Off && !$syncTarget$}
         <Popover
           contentText={'Auto import/export enabled but no source as sync target from list selected'}
           contentStyles="padding: 0.25rem;"
         >
-          <Fa icon={faTriangleExclamation} slot="icon" class="mx-2" />
+          {#snippet icon()}
+            <Fa icon={faTriangleExclamation} class="mx-2" />
+          {/snippet}
         </Popover>
       {/if}
     </div>
@@ -240,7 +239,7 @@
       class={buttonClasses}
       class:cursor-not-allowed={!storageSources}
       disabled={!storageSources}
-      on:click={() => {
+      onclick={() => {
         modifyStorageSource();
       }}
     >
@@ -287,8 +286,8 @@
                 title="Edit source"
                 class="mr-4"
                 class:hidden={isDefault}
-                on:click={() => modifyStorageSource(storageSource)}
-                on:keyup={dummyFn}
+                onclick={() => modifyStorageSource(storageSource)}
+                onkeyup={dummyFn}
               >
                 <Fa icon={faPenToSquare} />
               </div>
@@ -298,9 +297,9 @@
                 title="Toggle source as sync target"
                 class="mr-4"
                 class:opacity-50={!storageSourceIsSyncTarget}
-                on:click={() =>
+                onclick={() =>
                   syncTarget$.next($syncTarget$ === storageSource.name ? '' : storageSource.name)}
-                on:keyup={dummyFn}
+                onkeyup={dummyFn}
               >
                 <Fa icon={faCloudArrowUp} />
               </div>
@@ -310,12 +309,12 @@
                 title="Toggle source as data source for this type"
                 class="mr-4"
                 class:opacity-50={!storageSourceIsSourceDefault}
-                on:click={() =>
+                onclick={() =>
                   setStorageSourceDefault(
                     storageSourceIsSourceDefault ? '' : storageSource.name,
                     storageSource.type
                   )}
-                on:keyup={dummyFn}
+                onkeyup={dummyFn}
               >
                 <Fa icon={faTableList} />
               </div>
@@ -324,13 +323,13 @@
                 role="button"
                 title="Delete source"
                 class:hidden={isDefault}
-                on:click={() =>
+                onclick={() =>
                   deleteStorageSource(
                     storageSource,
                     storageSourceIsSyncTarget,
                     storageSourceIsSourceDefault
                   )}
-                on:keyup={dummyFn}
+                onkeyup={dummyFn}
               >
                 <Fa icon={faTrash} />
               </div>
@@ -344,5 +343,5 @@
       </div>
     {/if}
   </div>
-  <div />
+  <div></div>
 </div>

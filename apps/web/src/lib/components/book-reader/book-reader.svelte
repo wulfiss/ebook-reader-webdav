@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { run } from 'svelte/legacy';
+
   import {
     animationFrameScheduler,
     combineLatest,
@@ -32,103 +34,109 @@
   import { enableReaderWakeLock$, enableTapEdgeToFlip$ } from '$lib/data/store';
   import { onDestroy } from 'svelte';
 
-  export let htmlContent: string;
+  interface Props {
+    htmlContent: string;
+    width: number;
+    height: number;
+    verticalMode: boolean;
+    fontFeatureSettings: string;
+    verticalTextOrientation: string;
+    prioritizeReaderStyles: boolean;
+    enableTextJustification: boolean;
+    enableTextWrapPretty: boolean;
+    textIndentation: number;
+    textMarginMode: TextMarginMode;
+    textMarginValue: number;
+    fontColor: string;
+    backgroundColor: string;
+    hintFuriganaFontColor: string;
+    hintFuriganaShadowColor: string;
+    fontFamilyGroupOne: string;
+    fontFamilyGroupTwo: string;
+    fontWeight: number | null;
+    fontSize: number;
+    lineHeight: number;
+    hideSpoilerImage: boolean;
+    hideFurigana: boolean;
+    furiganaStyle: FuriganaStyle;
+    secondDimensionMaxValue: number;
+    firstDimensionMargin: number;
+    autoPositionOnResize: boolean;
+    avoidPageBreak: boolean;
+    pageColumns: number;
+    autoBookmark: boolean;
+    autoBookmarkTime: number;
+    viewMode: ViewMode;
+    exploredCharCount: number;
+    bookCharCount: number;
+    multiplier: number;
+    bookmarkData: Promise<BooksDbBookmarkData | undefined>;
+    autoScroller: AutoScroller | undefined;
+    bookmarkManager: BookmarkManager | undefined;
+    pageManager: PageManager | undefined;
+    isBookmarkScreen: boolean;
+    customReadingPoint: number;
+    customReadingPointTop: number;
+    customReadingPointLeft: number;
+    customReadingPointScrollOffset: number;
+    customReadingPointRange: Range | undefined;
+    showCustomReadingPoint: boolean;
+  }
 
-  export let width: number;
+  let {
+    htmlContent,
+    width,
+    height,
+    verticalMode,
+    fontFeatureSettings,
+    verticalTextOrientation,
+    prioritizeReaderStyles,
+    enableTextJustification,
+    enableTextWrapPretty,
+    textIndentation,
+    textMarginMode,
+    textMarginValue,
+    fontColor,
+    backgroundColor,
+    hintFuriganaFontColor,
+    hintFuriganaShadowColor,
+    fontFamilyGroupOne,
+    fontFamilyGroupTwo,
+    fontWeight,
+    fontSize,
+    lineHeight,
+    hideSpoilerImage,
+    hideFurigana,
+    furiganaStyle,
+    secondDimensionMaxValue,
+    firstDimensionMargin,
+    autoPositionOnResize,
+    avoidPageBreak,
+    pageColumns,
+    autoBookmark,
+    autoBookmarkTime,
+    viewMode,
+    exploredCharCount = $bindable(),
+    bookCharCount = $bindable(),
+    multiplier,
+    bookmarkData = $bindable(),
+    autoScroller = $bindable(),
+    bookmarkManager = $bindable(),
+    pageManager = $bindable(),
+    isBookmarkScreen = $bindable(),
+    customReadingPoint = $bindable(),
+    customReadingPointTop = $bindable(),
+    customReadingPointLeft = $bindable(),
+    customReadingPointScrollOffset = $bindable(),
+    customReadingPointRange = $bindable(),
+    showCustomReadingPoint = $bindable()
+  }: Props = $props();
 
-  export let height: number;
-
-  export let verticalMode: boolean;
-
-  export let fontFeatureSettings: string;
-
-  export let verticalTextOrientation: string;
-
-  export let prioritizeReaderStyles: boolean;
-
-  export let enableTextJustification: boolean;
-
-  export let enableTextWrapPretty: boolean;
-
-  export let textIndentation: number;
-
-  export let textMarginMode: TextMarginMode;
-
-  export let textMarginValue: number;
-
-  export let fontColor: string;
-
-  export let backgroundColor: string;
-
-  export let hintFuriganaFontColor: string;
-
-  export let hintFuriganaShadowColor: string;
-
-  export let fontFamilyGroupOne: string;
-
-  export let fontFamilyGroupTwo: string;
-
-  export let fontWeight: number | null;
-
-  export let fontSize: number;
-
-  export let lineHeight: number;
-
-  export let hideSpoilerImage: boolean;
-
-  export let hideFurigana: boolean;
-
-  export let furiganaStyle: FuriganaStyle;
-
-  export let secondDimensionMaxValue: number;
-
-  export let firstDimensionMargin: number;
-
-  export let autoPositionOnResize: boolean;
-
-  export let avoidPageBreak: boolean;
-
-  export let pageColumns: number;
-
-  export let autoBookmark: boolean;
-
-  export let autoBookmarkTime: number;
-
-  export let viewMode: ViewMode;
-
-  export let exploredCharCount: number;
-
-  export let bookCharCount: number;
-
-  export let multiplier: number;
-
-  export let bookmarkData: Promise<BooksDbBookmarkData | undefined>;
-
-  export let autoScroller: AutoScroller | undefined;
-
-  export let bookmarkManager: BookmarkManager | undefined;
-
-  export let pageManager: PageManager | undefined;
-
-  export let isBookmarkScreen: boolean;
-
-  export let customReadingPoint: number;
-
-  export let customReadingPointTop: number;
-
-  export let customReadingPointLeft: number;
-
-  export let customReadingPointScrollOffset: number;
-
-  export let customReadingPointRange: Range | undefined;
-
-  export let showCustomReadingPoint: boolean;
-
-  let showBlurMessage = false;
+  let showBlurMessage = $state(false);
 
   let wakeLock: WakeLockSentinel | undefined;
 
-  let visibilityState: DocumentVisibilityState;
+  let visibilityState = $state<DocumentVisibilityState>()!;
 
   const mutationObserver: MutationObserver = new MutationObserver(handleMutation);
 
@@ -137,15 +145,6 @@
   const height$ = new Subject<number>();
 
   const containerEl$ = writableSubject<HTMLElement | null>(null);
-
-  $: heightModifer =
-    firstDimensionMargin && ViewMode.Paginated === viewMode && !verticalMode
-      ? firstDimensionMargin * 2
-      : 0;
-
-  $: if ($enableReaderWakeLock$ && visibilityState === 'visible') {
-    setTimeout(requestWakeLock, 500);
-  }
 
   onDestroy(() => {
     mutationObserver.disconnect();
@@ -211,10 +210,6 @@
     reduceToEmptyString()
   );
 
-  $: width$.next(width);
-
-  $: height$.next(height);
-
   function getAdjustedWidth(widthValue: number) {
     if (ViewMode.Paginated === viewMode && !verticalMode && secondDimensionMaxValue) {
       return Math.min(secondDimensionMaxValue, widthValue);
@@ -267,6 +262,22 @@
 
     wakeLock = undefined;
   }
+  let heightModifer = $derived(
+    firstDimensionMargin && ViewMode.Paginated === viewMode && !verticalMode
+      ? firstDimensionMargin * 2
+      : 0
+  );
+  run(() => {
+    if ($enableReaderWakeLock$ && visibilityState === 'visible') {
+      setTimeout(requestWakeLock, 500);
+    }
+  });
+  run(() => {
+    width$.next(width);
+  });
+  run(() => {
+    height$.next(height);
+  });
 </script>
 
 {#if showBlurMessage}
@@ -316,11 +327,11 @@
       loadingState={$imageLoadingState$ ?? true}
       bind:exploredCharCount
       bind:bookCharCount
-      bind:bookmarkData
+      {bookmarkData}
       bind:autoScroller
       bind:bookmarkManager
       bind:pageManager
-      bind:customReadingPoint
+      {customReadingPoint}
       bind:customReadingPointTop
       bind:customReadingPointLeft
       bind:customReadingPointScrollOffset
@@ -363,7 +374,7 @@
       bind:exploredCharCount
       bind:bookCharCount
       bind:isBookmarkScreen
-      bind:bookmarkData
+      {bookmarkData}
       bind:bookmarkManager
       bind:pageManager
       bind:customReadingPointRange

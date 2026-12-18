@@ -6,9 +6,14 @@
   import { createEventDispatcher } from 'svelte';
   import Fa from 'svelte-fa';
 
-  export let options: ToggleOption<any>[];
-  export let selectedOptionId: any;
-  export let invertColors = false;
+  interface Props {
+    options: ToggleOption<any>[];
+    selectedOptionId: any;
+    invertColors?: boolean;
+    children?: import('svelte').Snippet;
+  }
+
+  let { options, selectedOptionId = $bindable(), invertColors = false, children }: Props = $props();
 
   const dispatch = createEventDispatcher<{
     edit: string;
@@ -38,17 +43,17 @@
         class:bg-white={(option.id === selectedOptionId && invertColors) ||
           (option.id !== selectedOptionId && !invertColors)}
         style={mapToStyleString(option.style)}
-        on:click={() => (selectedOptionId = option.id)}
+        onclick={() => (selectedOptionId = option.id)}
       >
         {option.text}
         <Ripple />
       </button>
       {#if option.showIcons && option.id === selectedOptionId && !availableThemes.has(option.id)}
         <div class="flex flex-col justify-around mr-2">
-          <button on:click={() => dispatch('edit', option.id)}>
+          <button onclick={() => dispatch('edit', option.id)}>
             <Fa icon={faPen} />
           </button>
-          <button on:click={() => dispatch('delete', option.id)}>
+          <button onclick={() => dispatch('delete', option.id)}>
             <Fa icon={faTrash} />
           </button>
         </div>
@@ -56,5 +61,5 @@
     </div>
   {/each}
 
-  <slot />
+  {@render children?.()}
 </div>

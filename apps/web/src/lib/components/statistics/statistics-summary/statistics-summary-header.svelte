@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { stopPropagation } from 'svelte/legacy';
+
   import { faArrowDownWideShort, faArrowUpShortWide } from '@fortawesome/free-solid-svg-icons';
   import Popover from '$lib/components/popover/popover.svelte';
   import type {
@@ -17,13 +19,25 @@
   import { createEventDispatcher } from 'svelte';
   import Fa from 'svelte-fa';
 
-  export let statisticsSummaryKey: StatisticsSummaryKey;
-  export let options: StatisticsDataSource[];
-  export let selectionKey: keyof BookStatistic;
-  export let gridRow: number | undefined;
-  export let hasRowInEdit: boolean;
-  export let isHidden = false;
-  export let title = '';
+  interface Props {
+    statisticsSummaryKey: StatisticsSummaryKey;
+    options: StatisticsDataSource[];
+    selectionKey: keyof BookStatistic;
+    gridRow: number | undefined;
+    hasRowInEdit: boolean;
+    isHidden?: boolean;
+    title?: string;
+  }
+
+  let {
+    statisticsSummaryKey,
+    options,
+    selectionKey,
+    gridRow,
+    hasRowInEdit,
+    isHidden = false,
+    title = ''
+  }: Props = $props();
 
   const dispatch = createEventDispatcher<{
     propertyChange: StatisticsDataSourceChange;
@@ -32,11 +46,13 @@
   const tableHeaderClasses =
     'flex items-center py-2.5 px-0 text-sm w-full bg-transparent border-0 md:border-b-2 border-gray-200 appearance-none focus:outline-none focus:ring-0 focus:border-gray-200 peer lg:text-base';
 
-  let summaryHeaderPopover: Popover;
+  let summaryHeaderPopover = $state<Popover>()!;
 
-  $: optionKeys = new Set<keyof BookStatistic>((options || []).map((option) => option.key));
+  let optionKeys = $derived(
+    new Set<keyof BookStatistic>((options || []).map((option) => option.key))
+  );
 
-  $: selectedOption = options.find((option) => option.key === selectionKey)!;
+  let selectedOption = $derived(options.find((option) => option.key === selectionKey)!);
 </script>
 
 <div
@@ -55,20 +71,22 @@
       bind:this={summaryHeaderPopover}
     >
       <div {title}>{selectedOption.label}</div>
-      <div slot="content" class="flex flex-col overflow-auto w-46 p-2">
-        {#each options as option (option.key)}
-          <button
-            class="flex flex-1 my-2 hover:opacity-50 hover:bg-slate-300 hover:text-black"
-            on:click|stopPropagation={() => {
-              selectedOption = option;
-              dispatch('propertyChange', { property: option.key, statisticsSummaryKey });
-              summaryHeaderPopover.toggleOpen();
-            }}
-          >
-            {option.label}
-          </button>
-        {/each}
-      </div>
+      {#snippet content()}
+        <div class="flex flex-col overflow-auto w-46 p-2">
+          {#each options as option (option.key)}
+            <button
+              class="flex flex-1 my-2 hover:opacity-50 hover:bg-slate-300 hover:text-black"
+              onclick={stopPropagation(() => {
+                selectedOption = option;
+                dispatch('propertyChange', { property: option.key, statisticsSummaryKey });
+                summaryHeaderPopover.toggleOpen();
+              })}
+            >
+              {option.label}
+            </button>
+          {/each}
+        </div>
+      {/snippet}
     </Popover>
   {:else}
     <button
@@ -76,7 +94,7 @@
       class:cursor-not-allowed={hasRowInEdit}
       disabled={hasRowInEdit}
       {title}
-      on:click={() => {
+      onclick={() => {
         dispatch('propertyChange', { property: selectedOption.key, statisticsSummaryKey });
       }}
     >
@@ -89,7 +107,7 @@
     class:opacity-20={!optionKeys.has($lastStatisticsSummarySortProperty$)}
     class:cursor-not-allowed={hasRowInEdit}
     disabled={hasRowInEdit}
-    on:click={() =>
+    onclick={() =>
       dispatch('propertyChange', { property: selectedOption.key, statisticsSummaryKey })}
   >
     {#if $lastStatisticsSummarySortDirection$ === SortDirection.ASC}

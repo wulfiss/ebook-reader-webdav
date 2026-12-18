@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { run } from 'svelte/legacy';
+
   import { goto } from '$app/navigation';
   import { faUpload } from '@fortawesome/free-solid-svg-icons';
   import BookCardList from '$lib/components/book-card/book-card-list.svelte';
@@ -98,23 +100,23 @@
     share()
   );
 
-  let selectedBookIds: ReadonlySet<number> = new Set();
-  let selectMode = false;
-  let cancelToken = new AbortController();
-  let cancelSignal = cancelToken.signal;
-  let cancelTooltip = '';
-  let replicationProgress = 0;
-  let replicationToProgress = 0;
-  let replicationProgressRemaining = '~ ??:??:??';
+  let selectedBookIds: ReadonlySet<number> = $state(new Set());
+  let selectMode = $state(false);
+  let cancelToken = $state(new AbortController());
+  let cancelSignal = $state(cancelToken.signal);
+  let cancelTooltip = $state('');
+  let replicationProgress = $state(0);
+  let replicationToProgress = $state(0);
+  let replicationProgressRemaining = $state('~ ??:??:??');
   let replicationDone = new Subject<void>();
   let progressBase = 0;
   let executionStart: number;
 
-  $: {
+  run(() => {
     if (!selectMode) {
       selectedBookIds = new Set();
     }
-  }
+  });
 
   onDestroy(() => dialogManager.dialogs$.next([]));
 
@@ -719,11 +721,13 @@
   tabindex="0"
   role="button"
   class="{pxScreen} h-full pt-16 xl:pt-14"
-  on:dragenter={(ev) => ev.preventDefault()}
-  on:dragover={(ev) => ev.preventDefault()}
-  on:dragend={(ev) => ev.preventDefault()}
-  on:drop={(ev) => ev.preventDefault()}
-  on:drop={(ev) => getDropEventFiles(ev).then(onFilesChange)}
+  ondragenter={(ev) => ev.preventDefault()}
+  ondragover={(ev) => ev.preventDefault()}
+  ondragend={(ev) => ev.preventDefault()}
+  ondrop={(ev) => {
+    ev.preventDefault();
+    getDropEventFiles(ev).then(onFilesChange);
+  }}
 >
   {#if !$bookCards$ || $booksAreLoading$}
     Loading...

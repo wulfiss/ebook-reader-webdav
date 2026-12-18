@@ -51,14 +51,27 @@
   import { quintOut } from 'svelte/easing';
   import { scale } from 'svelte/transition';
 
-  export let hasBookOpened: boolean;
-  export let selectMode: boolean;
-  export let selectedCount: number;
-  export let hasBooks: boolean;
-  export let cancelTooltip: string;
-  export let replicationProgress: number;
-  export let replicationToProgress: number;
-  export let replicationProgressRemaining: string;
+  interface Props {
+    hasBookOpened: boolean;
+    selectMode: boolean;
+    selectedCount: number;
+    hasBooks: boolean;
+    cancelTooltip: string;
+    replicationProgress: number;
+    replicationToProgress: number;
+    replicationProgressRemaining: string;
+  }
+
+  let {
+    hasBookOpened,
+    selectMode = $bindable(),
+    selectedCount,
+    hasBooks,
+    cancelTooltip,
+    replicationProgress,
+    replicationToProgress,
+    replicationProgressRemaining
+  }: Props = $props();
 
   const dispatch = createEventDispatcher<{
     selectAllClick: void;
@@ -87,71 +100,65 @@
     easing: quintOut
   };
 
-  const importMenuItems = [mergeEntries.FILE_IMPORT];
-  const storageSourceMenuItems = [
-    { label: 'Browser', key: StorageKey.BROWSER, requiresConnectivity: false }
-  ];
+  let fileImportElm = $state<HTMLElement>()!;
+  let folderImportElm = $state<HTMLElement>()!;
+  let backupImportElm = $state<HTMLElement>()!;
+  let countImportElm = $state<HTMLInputElement>()!;
+  let storageSourceElm = $state<Popover>()!;
+  let sortOptionsElm = $state<Popover>()!;
+  const isOldUrl = browser && isOnOldUrl(window);
+  const showLoadCount = browser && new URLSearchParams(window.location.search).has('count');
+  const importMenuItems = $derived([
+    mergeEntries.FILE_IMPORT,
+    ...($isMobile$
+      ? [mergeEntries.BACKUP_IMPORT]
+      : [mergeEntries.FOLDER_IMPORT, mergeEntries.BACKUP_IMPORT])
+  ]);
+  const storageSourceMenuItems = $derived(
+    browser
+      ? [
+          { label: 'Browser', key: StorageKey.BROWSER, requiresConnectivity: false },
+          ...(isStorageSourceAvailable(StorageKey.GDRIVE, $gDriveStorageSource$, window)
+            ? [
+                {
+                  label: 'GDrive',
+                  key: StorageKey.GDRIVE,
+                  requiresConnectivity: true
+                }
+              ]
+            : []),
+          ...(isStorageSourceAvailable(StorageKey.ONEDRIVE, $oneDriveStorageSource$, window)
+            ? [
+                {
+                  label: 'OneDrive',
+                  key: StorageKey.ONEDRIVE,
+                  requiresConnectivity: true
+                }
+              ]
+            : []),
+          ...(isStorageSourceAvailable(StorageKey.WEBDAV, $webDavStorageSource$, window)
+            ? [
+                {
+                  label: 'WebDAV',
+                  key: StorageKey.WEBDAV,
+                  requiresConnectivity: true
+                }
+              ]
+            : []),
+          ...(isStorageSourceAvailable(StorageKey.FS, $fsStorageSource$, window)
+            ? [
+                {
+                  label: 'Filesystem',
+                  key: StorageKey.FS,
+                  requiresConnectivity: false
+                }
+              ]
+            : [])
+        ]
+      : []
+  );
 
-  let fileImportElm: HTMLElement;
-  let folderImportElm: HTMLElement;
-  let backupImportElm: HTMLElement;
-  let countImportElm: HTMLInputElement;
-  let storageSourceElm: Popover;
-  let sortOptionsElm: Popover;
-  let isOldUrl = false;
-  let showLoadCount = false;
-
-  $: if (browser) {
-    isOldUrl = isOnOldUrl(window);
-    showLoadCount = new URLSearchParams(window.location.search).has('count');
-
-    importMenuItems.push(
-      ...($isMobile$
-        ? [mergeEntries.BACKUP_IMPORT]
-        : [mergeEntries.FOLDER_IMPORT, mergeEntries.BACKUP_IMPORT])
-    );
-
-    storageSourceMenuItems.push(
-      ...(isStorageSourceAvailable(StorageKey.GDRIVE, $gDriveStorageSource$, window)
-        ? [
-            {
-              label: 'GDrive',
-              key: StorageKey.GDRIVE,
-              requiresConnectivity: true
-            }
-          ]
-        : []),
-      ...(isStorageSourceAvailable(StorageKey.ONEDRIVE, $oneDriveStorageSource$, window)
-        ? [
-            {
-              label: 'OneDrive',
-              key: StorageKey.ONEDRIVE,
-              requiresConnectivity: true
-            }
-          ]
-        : []),
-      ...(isStorageSourceAvailable(StorageKey.WEBDAV, $webDavStorageSource$, window)
-        ? [
-            {
-              label: 'WebDAV',
-              key: StorageKey.WEBDAV,
-              requiresConnectivity: true
-            }
-          ]
-        : []),
-      ...(isStorageSourceAvailable(StorageKey.FS, $fsStorageSource$, window)
-        ? [
-            {
-              label: 'Filesystem',
-              key: StorageKey.FS,
-              requiresConnectivity: false
-            }
-          ]
-        : [])
-    );
-  }
-
-  $: sortMenuItems = [
+  let sortMenuItems = $derived([
     ...($storageSource$ === StorageKey.BROWSER ? [{ property: 'id', label: 'Added (id)' }] : []),
     { property: 'title', label: 'Title' },
     { property: 'characters', label: 'Characters' },
@@ -159,7 +166,7 @@
     { property: 'lastBookOpen', label: 'Last Read' },
     { property: 'progress', label: 'Progress' },
     { property: 'lastBookmarkModified', label: 'Bookmarked' }
-  ];
+  ]);
 
   function triggerInput(event: CustomEvent<string>) {
     switch (event.detail) {
@@ -263,8 +270,8 @@
             class:opacity-100={selectMode}
             class:opacity-60={!selectMode}
             class={baseIconClasses}
-            on:click={() => (selectMode = hasBooks && !selectMode)}
-            on:keyup={dummyFn}
+            onclick={() => (selectMode = hasBooks && !selectMode)}
+            onkeyup={dummyFn}
           >
             <path
               class="fill-current"
@@ -283,8 +290,8 @@
             class="flex h-full items-center text-2xl xl:text-xl {pHeaderFa} cursor-pointer"
             in:scale={inAnimationParams}
             out:scale={outAnimationParams}
-            on:click={() => (selectMode = !selectMode)}
-            on:keyup={dummyFn}
+            onclick={() => (selectMode = !selectMode)}
+            onkeyup={dummyFn}
           >
             <Fa icon={faTimes} />
           </div>
@@ -308,8 +315,8 @@
                 class={baseIconClasses}
                 in:scale={inAnimationParams}
                 out:scale={outAnimationParams}
-                on:click={() => dispatch('backToBookClick')}
-                on:keyup={dummyFn}
+                onclick={() => dispatch('backToBookClick')}
+                onkeyup={dummyFn}
               >
                 <path
                   class="fill-current"
@@ -328,8 +335,8 @@
               class={baseIconClasses}
               in:scale={inAnimationParams}
               out:scale={outAnimationParams}
-              on:click={() => dispatch('selectAllClick')}
-              on:keyup={dummyFn}
+              onclick={() => dispatch('selectAllClick')}
+              onkeyup={dummyFn}
             >
               <path
                 class="fill-current"
@@ -365,48 +372,52 @@
               yOffset={0}
               bind:this={storageSourceElm}
             >
-              <div slot="icon">
-                {#key $storageIcon$}
-                  <svg
-                    class={baseIconClasses}
-                    xmlns="http://www.w3.org/2000/svg"
-                    viewBox={$storageIcon$.viewBox}
-                  >
-                    <path class="fill-current" d={$storageIcon$.d} />
-                  </svg>
-                {/key}
-              </div>
-              <div class="w-28 bg-gray-700" slot="content">
-                {#each storageSourceMenuItems as sourceMenuItem (sourceMenuItem.key)}
-                  <div
-                    tabindex="0"
-                    role="button"
-                    class="cursor-pointer px-4 py-2 text-sm hover:bg-white hover:text-gray-700"
-                    class:hover:bg-white={!sourceMenuItem.requiresConnectivity || $isOnline$}
-                    class:hover:text-gray-700={!sourceMenuItem.requiresConnectivity || $isOnline$}
-                    class:cursor-not-allowed={sourceMenuItem.requiresConnectivity && !$isOnline$}
-                    class:text-gray-500={sourceMenuItem.requiresConnectivity && !$isOnline$}
-                    on:click={async () => {
-                      if (sourceMenuItem.requiresConnectivity && !$isOnline$) {
-                        return;
-                      }
-
-                      if (sourceMenuItem.key !== $storageSource$) {
-                        if (!$cacheStorageData$) {
-                          getStorageHandler(window, sourceMenuItem.key).clearData();
+              {#snippet icon()}
+                <div>
+                  {#key $storageIcon$}
+                    <svg
+                      class={baseIconClasses}
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox={$storageIcon$.viewBox}
+                    >
+                      <path class="fill-current" d={$storageIcon$.d} />
+                    </svg>
+                  {/key}
+                </div>
+              {/snippet}
+              {#snippet content()}
+                <div class="w-28 bg-gray-700">
+                  {#each storageSourceMenuItems as sourceMenuItem (sourceMenuItem.key)}
+                    <div
+                      tabindex="0"
+                      role="button"
+                      class="cursor-pointer px-4 py-2 text-sm hover:bg-white hover:text-gray-700"
+                      class:hover:bg-white={!sourceMenuItem.requiresConnectivity || $isOnline$}
+                      class:hover:text-gray-700={!sourceMenuItem.requiresConnectivity || $isOnline$}
+                      class:cursor-not-allowed={sourceMenuItem.requiresConnectivity && !$isOnline$}
+                      class:text-gray-500={sourceMenuItem.requiresConnectivity && !$isOnline$}
+                      onclick={async () => {
+                        if (sourceMenuItem.requiresConnectivity && !$isOnline$) {
+                          return;
                         }
 
-                        storageSource$.next(sourceMenuItem.key);
-                      }
+                        if (sourceMenuItem.key !== $storageSource$) {
+                          if (!$cacheStorageData$) {
+                            getStorageHandler(window, sourceMenuItem.key).clearData();
+                          }
 
-                      storageSourceElm.toggleOpen();
-                    }}
-                    on:keyup={dummyFn}
-                  >
-                    {sourceMenuItem.label}
-                  </div>
-                {/each}
-              </div>
+                          storageSource$.next(sourceMenuItem.key);
+                        }
+
+                        storageSourceElm.toggleOpen();
+                      }}
+                      onkeyup={dummyFn}
+                    >
+                      {sourceMenuItem.label}
+                    </div>
+                  {/each}
+                </div>
+              {/snippet}
             </Popover>
           </div>
           <div
@@ -420,60 +431,64 @@
               yOffset={0}
               bind:this={sortOptionsElm}
             >
-              <div slot="icon" class={baseIconClasses} title="Select Sort Options">
-                {#if $booklistSortOptions$[$storageSource$].direction === SortDirection.ASC}
-                  <Fa icon={faArrowDownShortWide} />
-                {:else}
-                  <Fa icon={faArrowDownWideShort} />
-                {/if}
-              </div>
-              <div class="w-44 bg-gray-700" slot="content">
-                {#each sortMenuItems as sortMenuItem (sortMenuItem.property)}
-                  {@const isCurrentSort =
-                    $booklistSortOptions$[$storageSource$].property === sortMenuItem.property}
-                  {@const isCurrentSortAsc =
-                    isCurrentSort &&
-                    $booklistSortOptions$[$storageSource$].direction === SortDirection.ASC}
-                  <div
-                    class="grid cursor-default grid-cols-[auto_auto_auto] text-sm hover:bg-white hover:text-gray-700"
-                    class:bg-white={isCurrentSort}
-                    class:text-gray-700={isCurrentSort}
-                    class:hover:opacity-70={isCurrentSort}
-                  >
+              {#snippet icon()}
+                <div class={baseIconClasses} title="Select Sort Options">
+                  {#if $booklistSortOptions$[$storageSource$].direction === SortDirection.ASC}
+                    <Fa icon={faArrowDownShortWide} />
+                  {:else}
+                    <Fa icon={faArrowDownWideShort} />
+                  {/if}
+                </div>
+              {/snippet}
+              {#snippet content()}
+                <div class="w-44 bg-gray-700">
+                  {#each sortMenuItems as sortMenuItem (sortMenuItem.property)}
+                    {@const isCurrentSort =
+                      $booklistSortOptions$[$storageSource$].property === sortMenuItem.property}
+                    {@const isCurrentSortAsc =
+                      isCurrentSort &&
+                      $booklistSortOptions$[$storageSource$].direction === SortDirection.ASC}
                     <div
-                      tabindex="0"
-                      role="button"
-                      class="self-center justify-self-start"
-                      class:text-red-500={isCurrentSortAsc}
-                      class:hover:text-gray-700={isCurrentSortAsc}
-                      class:hover:text-red-500={!isCurrentSortAsc}
-                      on:click={() => {
-                        changeSortOptions(sortMenuItem.property, SortDirection.ASC);
-                      }}
-                      on:keyup={() => {}}
+                      class="grid cursor-default grid-cols-[auto_auto_auto] text-sm hover:bg-white hover:text-gray-700"
+                      class:bg-white={isCurrentSort}
+                      class:text-gray-700={isCurrentSort}
+                      class:hover:opacity-70={isCurrentSort}
                     >
-                      <Fa icon={faSortUp} class="px-4" />
+                      <div
+                        tabindex="0"
+                        role="button"
+                        class="self-center justify-self-start"
+                        class:text-red-500={isCurrentSortAsc}
+                        class:hover:text-gray-700={isCurrentSortAsc}
+                        class:hover:text-red-500={!isCurrentSortAsc}
+                        onclick={() => {
+                          changeSortOptions(sortMenuItem.property, SortDirection.ASC);
+                        }}
+                        onkeyup={() => {}}
+                      >
+                        <Fa icon={faSortUp} class="px-4" />
+                      </div>
+                      <div class="py-2">
+                        {sortMenuItem.label}
+                      </div>
+                      <div
+                        tabindex="0"
+                        role="button"
+                        class="justify-self-end hover:text-red-500"
+                        class:text-red-500={isCurrentSort && !isCurrentSortAsc}
+                        class:hover:text-gray-700={isCurrentSort && !isCurrentSortAsc}
+                        class:hover:text-red-500={!isCurrentSort || isCurrentSortAsc}
+                        onclick={() => {
+                          changeSortOptions(sortMenuItem.property, SortDirection.DESC);
+                        }}
+                        onkeyup={() => {}}
+                      >
+                        <Fa icon={faSortDown} class="mt-1 px-4" />
+                      </div>
                     </div>
-                    <div class="py-2">
-                      {sortMenuItem.label}
-                    </div>
-                    <div
-                      tabindex="0"
-                      role="button"
-                      class="justify-self-end hover:text-red-500"
-                      class:text-red-500={isCurrentSort && !isCurrentSortAsc}
-                      class:hover:text-gray-700={isCurrentSort && !isCurrentSortAsc}
-                      class:hover:text-red-500={!isCurrentSort || isCurrentSortAsc}
-                      on:click={() => {
-                        changeSortOptions(sortMenuItem.property, SortDirection.DESC);
-                      }}
-                      on:keyup={() => {}}
-                    >
-                      <Fa icon={faSortDown} class="mt-1 px-4" />
-                    </div>
-                  </div>
-                {/each}
-              </div>
+                  {/each}
+                </div>
+              {/snippet}
             </Popover>
           </div>
           <div
@@ -508,7 +523,7 @@
           {#if showLoadCount}
             <button
               style:color={!!$fileCountData$ ? 'red' : null}
-              on:click={() => countImportElm.click()}>C</button
+              onclick={() => countImportElm.click()}>C</button
             >
           {/if}
         {/if}
@@ -521,8 +536,8 @@
             class="transform-gpu {baseIconClasses}"
             in:scale={inAnimationParams}
             out:scale={outAnimationParams}
-            on:click={() => dispatch('replicateData')}
-            on:keyup={dummyFn}
+            onclick={() => dispatch('replicateData')}
+            onkeyup={dummyFn}
           >
             <Fa icon={faCloudArrowUp} />
           </div>
@@ -534,8 +549,8 @@
               class="transform-gpu {baseIconClasses}"
               in:scale={inAnimationParams}
               out:scale={outAnimationParams}
-              on:click={() => dispatch('selectionToStatistics')}
-              on:keyup={dummyFn}
+              onclick={() => dispatch('selectionToStatistics')}
+              onkeyup={dummyFn}
             >
               <Fa icon={faChartLine} />
             </div>
@@ -546,8 +561,8 @@
               class="transform-gpu {baseIconClasses}"
               in:scale={inAnimationParams}
               out:scale={outAnimationParams}
-              on:click={() => dispatch('deleteStatistics')}
-              on:keyup={dummyFn}
+              onclick={() => dispatch('deleteStatistics')}
+              onkeyup={dummyFn}
             >
               <Fa icon={faCalendarXmark} />
             </div>
@@ -559,8 +574,8 @@
             class="transform-gpu {baseIconClasses}"
             in:scale={inAnimationParams}
             out:scale={outAnimationParams}
-            on:click={() => dispatch('removeClick')}
-            on:keyup={dummyFn}
+            onclick={() => dispatch('removeClick')}
+            onkeyup={dummyFn}
           >
             <Fa icon={faTrash} />
           </div>
@@ -578,13 +593,14 @@
         <div
           tabindex="0"
           role="button"
-          on:click={() => dispatch('cancelReplication')}
-          on:keyup={dummyFn}
+          onclick={() => dispatch('cancelReplication')}
+          onkeyup={dummyFn}
         >
           <Fa icon={faCircleXmark} class="cursor-pointer" />
         </div>
       </Popover>
-      <progress class="mx-4 w-full" value={replicationProgress} max={replicationToProgress} />
+      <progress class="mx-4 w-full" value={replicationProgress} max={replicationToProgress}
+      ></progress>
       <div class="ml-4 min-w-fit">{replicationProgressRemaining}</div>
     </div>
   {/if}

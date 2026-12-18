@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
+  import { run } from 'svelte/legacy';
+
   import { browser } from '$app/env';
   import { nextChapter$ } from '$lib/components/book-reader/book-toc/book-toc';
   import HtmlRenderer from '$lib/components/html-renderer.svelte';
@@ -43,81 +46,87 @@
   import { SectionCharacterStatsCalculator } from './section-character-stats-calculator';
   import { createEventDispatcher, onDestroy, onMount } from 'svelte';
 
-  export let htmlContent: string;
+  interface Props {
+    htmlContent: string;
+    width: number;
+    height: number;
+    verticalMode: boolean;
+    fontFeatureSettings: string;
+    verticalTextOrientation: string;
+    prioritizeReaderStyles: boolean;
+    enableTextJustification: boolean;
+    enableTextWrapPretty: boolean;
+    fontColor: string;
+    backgroundColor: string;
+    hintFuriganaFontColor: string;
+    hintFuriganaShadowColor: string;
+    fontFamilyGroupOne: string;
+    fontFamilyGroupTwo: string;
+    fontWeight: number | null;
+    fontSize: number;
+    lineHeight: number;
+    textIndentation: number;
+    textMarginMode: TextMarginMode;
+    textMarginValue: number;
+    hideSpoilerImage: boolean;
+    hideFurigana: boolean;
+    furiganaStyle: FuriganaStyle;
+    loadingState: boolean;
+    bookmarkData: Promise<BooksDbBookmarkData | undefined>;
+    pageManager: PageManager | undefined;
+    bookmarkManager: BookmarkManager | undefined;
+    exploredCharCount: number;
+    bookCharCount: number;
+    isBookmarkScreen?: boolean;
+    avoidPageBreak?: boolean;
+    pageColumns: number;
+    firstDimensionMargin: number;
+    autoBookmark?: boolean;
+    autoBookmarkTime: number;
+    customReadingPointRange: Range | undefined;
+    showCustomReadingPoint: boolean;
+  }
 
-  export let width: number;
-
-  export let height: number;
-
-  export let verticalMode: boolean;
-
-  export let fontFeatureSettings: string;
-
-  export let verticalTextOrientation: string;
-
-  export let prioritizeReaderStyles: boolean;
-
-  export let enableTextJustification: boolean;
-
-  export let enableTextWrapPretty: boolean;
-
-  export let fontColor: string;
-
-  export let backgroundColor: string;
-
-  export let hintFuriganaFontColor: string;
-
-  export let hintFuriganaShadowColor: string;
-
-  export let fontFamilyGroupOne: string;
-
-  export let fontFamilyGroupTwo: string;
-
-  export let fontWeight: number | null;
-
-  export let fontSize: number;
-
-  export let lineHeight: number;
-
-  export let textIndentation: number;
-
-  export let textMarginMode: TextMarginMode;
-
-  export let textMarginValue: number;
-
-  export let hideSpoilerImage: boolean;
-
-  export let hideFurigana: boolean;
-
-  export let furiganaStyle: FuriganaStyle;
-
-  export let loadingState: boolean;
-
-  export let bookmarkData: Promise<BooksDbBookmarkData | undefined>;
-
-  export let pageManager: PageManager | undefined;
-
-  export let bookmarkManager: BookmarkManager | undefined;
-
-  export let exploredCharCount: number;
-
-  export let bookCharCount: number;
-
-  export let isBookmarkScreen = false;
-
-  export let avoidPageBreak = true;
-
-  export let pageColumns: number;
-
-  export let firstDimensionMargin: number;
-
-  export let autoBookmark = false;
-
-  export let autoBookmarkTime: number;
-
-  export let customReadingPointRange: Range | undefined;
-
-  export let showCustomReadingPoint: boolean;
+  let {
+    htmlContent,
+    width,
+    height,
+    verticalMode,
+    fontFeatureSettings,
+    verticalTextOrientation,
+    prioritizeReaderStyles,
+    enableTextJustification,
+    enableTextWrapPretty,
+    fontColor,
+    backgroundColor,
+    hintFuriganaFontColor,
+    hintFuriganaShadowColor,
+    fontFamilyGroupOne,
+    fontFamilyGroupTwo,
+    fontWeight,
+    fontSize,
+    lineHeight,
+    textIndentation,
+    textMarginMode,
+    textMarginValue,
+    hideSpoilerImage,
+    hideFurigana,
+    furiganaStyle,
+    loadingState,
+    bookmarkData,
+    pageManager = $bindable(),
+    bookmarkManager = $bindable(),
+    exploredCharCount = $bindable(),
+    bookCharCount = $bindable(),
+    isBookmarkScreen = $bindable(false),
+    avoidPageBreak = true,
+    pageColumns,
+    firstDimensionMargin,
+    autoBookmark = false,
+    autoBookmarkTime,
+    customReadingPointRange = $bindable(),
+    showCustomReadingPoint = $bindable()
+  }: Props = $props();
 
   const dispatch = createEventDispatcher<{
     bookmark: void;
@@ -125,41 +134,41 @@
     trackerPause: void;
   }>();
 
-  let scrollEl: HTMLElement | undefined;
+  let scrollEl: HTMLElement | undefined = $state();
 
-  let contentEl: HTMLElement | undefined;
+  let contentEl: HTMLElement | undefined = $state();
 
-  let calculator: SectionCharacterStatsCalculator | undefined;
+  let calculator: SectionCharacterStatsCalculator | undefined = $state();
 
-  let sections: Element[] = [];
+  let sections: Element[] = $state.raw([]);
 
-  let concretePageManager: PageManagerPaginated | undefined;
+  let concretePageManager: PageManagerPaginated | undefined = $state();
 
-  let concreteBookmarkManager: BookmarkManagerPaginated | undefined;
+  let concreteBookmarkManager: BookmarkManagerPaginated | undefined = $state();
 
-  let scrollWhenReady: boolean;
+  let scrollWhenReady: boolean = $state(false);
 
-  let allowDisplay = false;
+  let allowDisplay = $state(false);
 
-  let displayedHtml = '';
+  let displayedHtml = $state('');
 
   let skipFirstHtmlLoad = true;
 
-  let previousIntendedCount = 0;
+  let previousIntendedCount = $state(0);
 
-  let useExploredCharCount = false;
+  let useExploredCharCount = $state(false);
 
-  let isResizing = false;
+  let isResizing = $state(false);
 
-  let bookmarkTopAdjustment: string | undefined;
+  let bookmarkTopAdjustment: string | undefined = $state();
 
-  let bookmarkLeftAdjustment: string | undefined;
+  let bookmarkLeftAdjustment: string | undefined = $state();
 
-  let bookmarkRightAdjustment: string | undefined;
+  let bookmarkRightAdjustment: string | undefined = $state();
 
   let fontLoadingAdded = false;
 
-  let currentSectionId = '';
+  let currentSectionId = $state('');
 
   const width$ = new Subject<number>();
 
@@ -182,91 +191,6 @@
   const gap = 40;
 
   const destroy$ = new Subject<void>();
-
-  $: bookmarkData.then((data) => {
-    useExploredCharCount = false;
-    updateBookmarkScreen(data);
-  });
-
-  $: if (width) width$.next(width);
-
-  $: if (height) height$.next(height);
-
-  $: columnCount = verticalMode ? 1 : pageColumns || Math.ceil(width / 1000);
-
-  $: {
-    if (htmlContent) {
-      scrollWhenReady = true;
-    }
-  }
-
-  $: {
-    if (browser) {
-      const tempContainer = document.createElement('div');
-      tempContainer.innerHTML = htmlContent;
-      sections = Array.from(tempContainer.children);
-      sectionIndex$.next(0);
-    }
-  }
-
-  $: {
-    if (contentEl && scrollEl && sections) {
-      concretePageManager = new PageManagerPaginated(
-        contentEl,
-        scrollEl,
-        sections,
-        sectionIndex$,
-        virtualScrollPos$,
-        width,
-        height,
-        gap,
-        verticalMode,
-        pageChange$,
-        sectionRenderComplete$
-      );
-      pageManager = concretePageManager;
-    }
-  }
-
-  $: {
-    if (calculator && width && height && !loadingState) {
-      const c = calculator;
-      requestAnimationFrame(() => {
-        onContentDisplayChange(c);
-      });
-    }
-  }
-
-  $: {
-    if (calculator && !loadingState) {
-      const sectionIndex = sectionIndex$.getValue();
-      const section = sections[sectionIndex];
-
-      currentSectionId = section?.id.startsWith('ttu-') ? section.id : '';
-
-      sectionRenderComplete$.next(sectionIndex);
-    }
-  }
-
-  $: {
-    if (calculator && concretePageManager) {
-      concreteBookmarkManager = new BookmarkManagerPaginated(
-        calculator,
-        concretePageManager,
-        sectionReady$,
-        sectionIndex$,
-        (c) => (previousIntendedCount = c)
-      );
-      bookmarkManager = concreteBookmarkManager;
-    }
-  }
-
-  $: if (browser) {
-    // because Yomitan popup creates overflow on vertical-rl
-    document.body.classList.add(cssClassOverflowHidden);
-  }
-
-  $: updateAfterCustomReadingPointUpdate(customReadingPointRange);
 
   /** Experimental Code - May be removed any time without warning */
   onMount(() => document.addEventListener('ttu-action', handleAction, false));
@@ -672,6 +596,92 @@
       concretePageManager?.scrollTo(0, true);
     }
   });
+  run(() => {
+    bookmarkData.then((data) => {
+      useExploredCharCount = false;
+      updateBookmarkScreen(data);
+    });
+  });
+  run(() => {
+    if (width) width$.next(width);
+  });
+  run(() => {
+    if (height) height$.next(height);
+  });
+  let columnCount = $derived(verticalMode ? 1 : pageColumns || Math.ceil(width / 1000));
+  run(() => {
+    if (htmlContent) {
+      scrollWhenReady = true;
+    }
+  });
+  run(() => {
+    if (browser) {
+      const tempContainer = document.createElement('div');
+      tempContainer.innerHTML = htmlContent;
+      sections = Array.from(tempContainer.children);
+      untrack(() => sectionIndex$.next(0));
+    }
+  });
+  run(() => {
+    if (contentEl && scrollEl && sections) {
+      const manager = new PageManagerPaginated(
+        contentEl,
+        scrollEl,
+        sections,
+        sectionIndex$,
+        virtualScrollPos$,
+        width,
+        height,
+        gap,
+        verticalMode,
+        pageChange$,
+        sectionRenderComplete$
+      );
+      concretePageManager = manager;
+      pageManager = manager;
+    }
+  });
+  run(() => {
+    if (calculator && width && height && !loadingState) {
+      const c = calculator;
+      requestAnimationFrame(() => {
+        onContentDisplayChange(c);
+      });
+    }
+  });
+  run(() => {
+    if (calculator && !loadingState) {
+      const sectionIndex = sectionIndex$.getValue();
+      const section = sections[sectionIndex];
+
+      currentSectionId = section?.id.startsWith('ttu-') ? section.id : '';
+
+      untrack(() => sectionRenderComplete$.next(sectionIndex));
+    }
+  });
+  run(() => {
+    if (calculator && concretePageManager) {
+      const manager = new BookmarkManagerPaginated(
+        calculator,
+        concretePageManager,
+        sectionReady$,
+        sectionIndex$,
+        (c) => (previousIntendedCount = c)
+      );
+      concreteBookmarkManager = manager;
+      bookmarkManager = manager;
+    }
+  });
+  run(() => {
+    if (browser) {
+      // because Yomitan popup creates overflow on vertical-rl
+      document.body.classList.add(cssClassOverflowHidden);
+    }
+  });
+  run(() => {
+    const range = customReadingPointRange;
+    untrack(() => updateAfterCustomReadingPointUpdate(range));
+  });
 </script>
 
 <div
@@ -725,7 +735,7 @@
   class:ttu-text-wrap-pretty={enableTextWrapPretty}
   class="book-content m-auto"
   use:swipe={{ timeframe: 500, minSwipeDistance: $swipeThreshold$, touchAction: 'pan-y' }}
-  on:swipe={onSwipe}
+  onswipe={onSwipe}
 >
   <div class="book-content-container" id={currentSectionId || null} bind:this={contentEl}>
     <HtmlRenderer html={displayedHtml} on:load={onHtmlLoad} />
@@ -754,7 +764,7 @@
   </div>
 {/if}
 
-<svelte:window on:keydown={onKeydown} on:resize={() => (isResizing = true)} />
+<svelte:window onkeydown={onKeydown} onresize={() => (isResizing = true)} />
 
 <style lang="scss">
   @import '../styles';

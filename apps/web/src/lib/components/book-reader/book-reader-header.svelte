@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { run } from 'svelte/legacy';
+
   import { browser } from '$app/env';
   import { faBookmark as farBookmark } from '@fortawesome/free-regular-svg-icons';
   import {
@@ -26,13 +28,25 @@
   import { createEventDispatcher } from 'svelte';
   import Fa from 'svelte-fa';
 
-  export let hasChapterData: boolean;
-  export let hasText: boolean;
-  export let autoScrollMultiplier: number;
-  export let hasCustomReadingPoint: boolean;
-  export let showFullscreenButton: boolean;
-  export let isBookmarkScreen: boolean;
-  export let hasBookmarkData: boolean;
+  interface Props {
+    hasChapterData: boolean;
+    hasText: boolean;
+    autoScrollMultiplier: number;
+    hasCustomReadingPoint: boolean;
+    showFullscreenButton: boolean;
+    isBookmarkScreen: boolean;
+    hasBookmarkData: boolean;
+  }
+
+  let {
+    hasChapterData,
+    hasText,
+    autoScrollMultiplier,
+    hasCustomReadingPoint,
+    showFullscreenButton,
+    isBookmarkScreen,
+    hasBookmarkData
+  }: Props = $props();
 
   const dispatch = createEventDispatcher<{
     tocClick: void;
@@ -60,18 +74,18 @@
     ...(hasCustomReadingPoint ? [{ label: 'Reset Point', action: 'resetCustomReadingPoint' }] : [])
   ];
 
-  let customReadingPointMenuElm: Popover;
+  let customReadingPointMenuElm = $state<Popover>()!;
 
   let menuItems: {
     routeId: string;
     label: string;
     icon: IconDefinition;
     title: string;
-  }[] = [];
+  }[] = $state([]);
 
-  $: isOldUrl = browser && isOnOldUrl(window);
+  let isOldUrl = $derived(browser && isOnOldUrl(window));
 
-  $: {
+  run(() => {
     const items = [];
 
     if (isOldUrl) {
@@ -91,7 +105,7 @@
     items.push(mergeEntries.SETTINGS, mergeEntries.MANAGE);
 
     menuItems = items;
-  }
+  });
 
   function dispatchCustomReadingPointAction(action: any) {
     dispatch(action);
@@ -107,8 +121,8 @@
         role="button"
         title="Open Table of Contents"
         class={baseIconClasses}
-        on:click={() => dispatch('tocClick')}
-        on:keyup={dummyFn}
+        onclick={() => dispatch('tocClick')}
+        onkeyup={dummyFn}
       >
         <Fa icon={faList} />
       </div>
@@ -118,8 +132,8 @@
       role="button"
       title="Create Bookmark"
       class={baseIconClasses}
-      on:click={() => dispatch('bookmarkClick')}
-      on:keyup={dummyFn}
+      onclick={() => dispatch('bookmarkClick')}
+      onkeyup={dummyFn}
     >
       <Fa icon={isBookmarkScreen ? fasBookmark : farBookmark} />
     </div>
@@ -129,8 +143,8 @@
         role="button"
         title="Return to Bookmark"
         class={baseIconClasses}
-        on:click={() => dispatch('scrollToBookmarkClick')}
-        on:keyup={dummyFn}
+        onclick={() => dispatch('scrollToBookmarkClick')}
+        onkeyup={dummyFn}
       >
         <Fa icon={faRotateLeft} />
       </div>
@@ -151,8 +165,8 @@
       role="button"
       title="Complete Book"
       class={baseIconClasses}
-      on:click={() => dispatch('completeBook')}
-      on:keyup={dummyFn}
+      onclick={() => dispatch('completeBook')}
+      onkeyup={dummyFn}
     >
       <Fa icon={faFlag} />
     </div>
@@ -164,22 +178,26 @@
           yOffset={0}
           bind:this={customReadingPointMenuElm}
         >
-          <div slot="icon" title="Open Custom Point Actions" class={baseIconClasses}>
-            <Fa icon={faCrosshairs} />
-          </div>
-          <div class="w-40 bg-gray-700 md:w-32" slot="content">
-            {#each customReadingPointMenuItems as actionItem (actionItem.label)}
-              <div
-                tabindex="0"
-                role="button"
-                class="px-4 py-2 text-sm hover:bg-white hover:text-gray-700"
-                on:click={() => dispatchCustomReadingPointAction(actionItem.action)}
-                on:keyup={dummyFn}
-              >
-                {actionItem.label}
-              </div>
-            {/each}
-          </div>
+          {#snippet icon()}
+            <div title="Open Custom Point Actions" class={baseIconClasses}>
+              <Fa icon={faCrosshairs} />
+            </div>
+          {/snippet}
+          {#snippet content()}
+            <div class="w-40 bg-gray-700 md:w-32">
+              {#each customReadingPointMenuItems as actionItem (actionItem.label)}
+                <div
+                  tabindex="0"
+                  role="button"
+                  class="px-4 py-2 text-sm hover:bg-white hover:text-gray-700"
+                  onclick={() => dispatchCustomReadingPointAction(actionItem.action)}
+                  onkeyup={dummyFn}
+                >
+                  {actionItem.label}
+                </div>
+              {/each}
+            </div>
+          {/snippet}
         </Popover>
       </div>
     {/if}
@@ -189,8 +207,8 @@
         role="button"
         title="Toggle Fullscreen"
         class={baseIconClasses}
-        on:click={() => dispatch('fullscreenClick')}
-        on:keyup={dummyFn}
+        onclick={() => dispatch('fullscreenClick')}
+        onkeyup={dummyFn}
       >
         <Fa icon={faExpand} />
       </div>

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { run } from 'svelte/legacy';
+
   import { createWebDavClient } from '$lib/data/storage/webdav-client';
   import { browser } from '$app/env';
   import DialogTemplate from '$lib/components/dialog-template.svelte';
@@ -22,15 +24,29 @@
   import { createEventDispatcher } from 'svelte';
   import Fa from 'svelte-fa';
 
-  export let configuredName: string;
-  export let configuredIsSyncTarget: boolean;
-  export let configuredIsStorageSourceDefault: boolean;
-  export let configuredType: StorageKey;
-  export let configuredRemoteData: StorageUnlockAction;
-  export let configuredFSData: FsHandle;
-  export let configuredStoredInManager: boolean;
-  export let configuredEncryptionDisabled: boolean;
-  export let resolver: (arg0: StorageSourceSaveResult | undefined) => void;
+  interface Props {
+    configuredName: string;
+    configuredIsSyncTarget: boolean;
+    configuredIsStorageSourceDefault: boolean;
+    configuredType: StorageKey;
+    configuredRemoteData: StorageUnlockAction;
+    configuredFSData: FsHandle;
+    configuredStoredInManager: boolean;
+    configuredEncryptionDisabled: boolean;
+    resolver: (arg0: StorageSourceSaveResult | undefined) => void;
+  }
+
+  let {
+    configuredName,
+    configuredIsSyncTarget,
+    configuredIsStorageSourceDefault,
+    configuredType,
+    configuredRemoteData,
+    configuredFSData,
+    configuredStoredInManager,
+    configuredEncryptionDisabled,
+    resolver
+  }: Props = $props();
 
   const dispatch = createEventDispatcher<{
     close: void;
@@ -38,19 +54,19 @@
 
   const storageSourceRefreshToken = configuredRemoteData?.refreshToken || '';
 
-  let containerElm: HTMLElement;
-  let nameElm: HTMLInputElement;
-  let pwElm: HTMLInputElement;
-  let pwConfirmElm: HTMLInputElement;
-  let error = '';
+  let containerElm = $state<HTMLElement>()!;
+  let nameElm = $state<HTMLInputElement>()!;
+  let pwElm = $state<HTMLInputElement>()!;
+  let pwConfirmElm = $state<HTMLInputElement>()!;
+  let error = $state('');
   const passwordManagerAvailable = 'PasswordCredential' in window;
-  let storageSourceName = configuredName || '';
-  let storageSourceIsSyncTarget = configuredIsSyncTarget || false;
-  let storageSourceIsSourceDefault = configuredIsStorageSourceDefault || false;
-  let storageSourceType = configuredType || StorageKey.GDRIVE;
-  let webDavUrl = configuredRemoteData?.webDavUrl || '';
-  let testResult = '';
-  let testing = false;
+  let storageSourceName = $state(configuredName || '');
+  let storageSourceIsSyncTarget = $state(configuredIsSyncTarget || false);
+  let storageSourceIsSourceDefault = $state(configuredIsStorageSourceDefault || false);
+  let storageSourceType = $state(configuredType || StorageKey.GDRIVE);
+  let webDavUrl = $state(configuredRemoteData?.webDavUrl || '');
+  let testResult = $state('');
+  let testing = $state(false);
   async function testWebDav() {
     testing = true;
     testResult = '';
@@ -67,26 +83,24 @@
       testing = false;
     }
   }
-  let storageSourceClientId = configuredRemoteData?.clientId || '';
-  let storageSourceClientSecret = configuredRemoteData?.clientSecret || '';
-  let directoryHandle: FileSystemDirectoryHandle | undefined = configuredFSData?.directoryHandle;
-  let handleFsPath = configuredFSData?.fsPath || '';
-  let storageSourceStoredInManager =
-    (passwordManagerAvailable && configuredStoredInManager) || false;
-  let storageSourceEncryptionDisabled = configuredEncryptionDisabled || false;
-  let storageSourceTypes = [
+  let storageSourceClientId = $state(configuredRemoteData?.clientId || '');
+  let storageSourceClientSecret = $state(configuredRemoteData?.clientSecret || '');
+  let directoryHandle: FileSystemDirectoryHandle | undefined = $state(
+    configuredFSData?.directoryHandle
+  );
+  let handleFsPath = $state(configuredFSData?.fsPath || '');
+  let storageSourceStoredInManager = $state(
+    (passwordManagerAvailable && configuredStoredInManager) || false
+  );
+  let storageSourceEncryptionDisabled = $state(configuredEncryptionDisabled || false);
+  const storageSourceTypes = [
     { key: StorageKey.WEBDAV, label: 'WebDAV' },
     { key: StorageKey.GDRIVE, label: 'GDrive' },
-    { key: StorageKey.ONEDRIVE, label: 'OneDrive' }
+    { key: StorageKey.ONEDRIVE, label: 'OneDrive' },
+    ...(browser && 'showDirectoryPicker' in window
+      ? [{ key: StorageKey.FS, label: 'Filesystem' }]
+      : [])
   ];
-
-  $: if (browser && 'showDirectoryPicker' in window) {
-    storageSourceTypes = [...storageSourceTypes, { key: StorageKey.FS, label: 'Filesystem' }];
-  }
-
-  $: setInitialPassword(pwElm);
-
-  $: setInitialPassword(pwConfirmElm);
 
   async function selectDirectory() {
     resetCustomValidity();
@@ -278,183 +292,193 @@
       elm.value = configuredRemoteData.secret;
     }
   }
+  run(() => {
+    setInitialPassword(pwElm);
+  });
+  run(() => {
+    setInitialPassword(pwConfirmElm);
+  });
 </script>
 
 <DialogTemplate>
-  <div
-    class="flex flex-col p-2 max-h-[50vh] overflow-auto sm:max-h-[75vh]"
-    slot="content"
-    bind:this={containerElm}
-  >
-    <input
-      required
-      type="text"
-      placeholder="Name"
-      bind:value={storageSourceName}
-      bind:this={nameElm}
-    />
-    <div class="mt-4 flex items-center">
-      <input id="cbx-source" type="checkbox" bind:checked={storageSourceIsSyncTarget} />
-      <label for="cbx-source" class="ml-2 mr-6">Is Sync Target</label>
-      <input id="cbx-manager" type="checkbox" bind:checked={storageSourceIsSourceDefault} />
-      <label for="cbx-manager" class="ml-2">Is Source Default</label>
-    </div>
-    <select
-      class="my-4"
-      disabled={!!configuredType}
-      bind:value={storageSourceType}
-      on:change={() => {
-        storageSourceClientId = '';
-        storageSourceClientSecret = '';
-        storageSourceEncryptionDisabled = false;
-        testResult = '';
-        if (storageSourceType === StorageKey.FS) {
-          storageSourceStoredInManager = false;
-        } else {
-          directoryHandle = undefined;
-          handleFsPath = '';
-        }
-      }}
+  {#snippet content()}
+    <div
+      class="flex flex-col p-2 max-h-[50vh] overflow-auto sm:max-h-[75vh]"
+      bind:this={containerElm}
     >
-      {#each storageSourceTypes as sourceType (sourceType.key)}
-        <option value={sourceType.key}>
-          {sourceType.label}
-        </option>
-      {/each}
-    </select>
-    {#if storageSourceType === StorageKey.FS}
-      <button class={buttonClasses} on:click={selectDirectory}>
-        Select Directory
+      <input
+        required
+        type="text"
+        placeholder="Name"
+        bind:value={storageSourceName}
+        bind:this={nameElm}
+      />
+      <div class="mt-4 flex items-center">
+        <input id="cbx-source" type="checkbox" bind:checked={storageSourceIsSyncTarget} />
+        <label for="cbx-source" class="ml-2 mr-6">Is Sync Target</label>
+        <input id="cbx-manager" type="checkbox" bind:checked={storageSourceIsSourceDefault} />
+        <label for="cbx-manager" class="ml-2">Is Source Default</label>
+      </div>
+      <select
+        class="my-4"
+        disabled={!!configuredType}
+        bind:value={storageSourceType}
+        onchange={() => {
+          storageSourceClientId = '';
+          storageSourceClientSecret = '';
+          storageSourceEncryptionDisabled = false;
+          testResult = '';
+          if (storageSourceType === StorageKey.FS) {
+            storageSourceStoredInManager = false;
+          } else {
+            directoryHandle = undefined;
+            handleFsPath = '';
+          }
+        }}
+      >
+        {#each storageSourceTypes as sourceType (sourceType.key)}
+          <option value={sourceType.key}>
+            {sourceType.label}
+          </option>
+        {/each}
+      </select>
+      {#if storageSourceType === StorageKey.FS}
+        <button class={buttonClasses} onclick={selectDirectory}>
+          Select Directory
+          <Ripple />
+        </button>
+        <div class="my-4 text-center">{handleFsPath || 'Nothing selected'}</div>
+      {:else}
+        {#if storageSourceType === StorageKey.WEBDAV}
+          <p class="mb-2 text-sm">
+            Use a dedicated, existing WebDAV folder. Select Is Source Default to show WebDAV in the
+            book manager.
+          </p>
+          <input
+            required
+            type="url"
+            placeholder="WebDAV folder URL"
+            bind:value={webDavUrl}
+            oninput={() => {
+              testResult = '';
+              storageSourceClientSecret = '';
+            }}
+          />
+          <input
+            class="mt-4"
+            required
+            placeholder="WebDAV username"
+            bind:value={storageSourceClientId}
+            oninput={() => (testResult = '')}
+          />
+          <input
+            class="mt-4"
+            required
+            type="password"
+            placeholder="App token"
+            autocomplete="new-password"
+            bind:value={storageSourceClientSecret}
+            oninput={() => (testResult = '')}
+          />
+          <button class={buttonClasses} disabled={testing} onclick={testWebDav}
+            >Test connection</button
+          >
+          <p role="status">{testResult}</p>
+          <p class="mt-4 text-sm">
+            Choose a separate password to encrypt these credentials on this device.
+          </p>
+        {:else}
+          <input required type="text" placeholder="Client ID" bind:value={storageSourceClientId} />
+          <input
+            class="mt-4"
+            type="text"
+            placeholder="Client Secret"
+            bind:value={storageSourceClientSecret}
+          />
+        {/if}
+        <input
+          class="mt-4"
+          type="password"
+          placeholder="Password"
+          required={!storageSourceEncryptionDisabled}
+          disabled={storageSourceEncryptionDisabled}
+          bind:this={pwElm}
+        />
+        <input
+          class="mt-4"
+          type="password"
+          placeholder="Confirm Password"
+          required={!storageSourceEncryptionDisabled}
+          disabled={storageSourceEncryptionDisabled}
+          bind:this={pwConfirmElm}
+        />
+        {#if passwordManagerAvailable}
+          <div class="mt-4">
+            <input
+              id="cbx-store-in-manager"
+              type="checkbox"
+              bind:checked={storageSourceStoredInManager}
+              onchange={() => {
+                if (storageSourceStoredInManager && storageSourceEncryptionDisabled) {
+                  storageSourceEncryptionDisabled = false;
+                }
+              }}
+            />
+            <label for="cbx-store-in-manager" class="ml-2 mr-6">Store in Password Manager</label>
+          </div>
+        {/if}
+        {#if storageSourceType !== StorageKey.WEBDAV}
+          <div class="mt-4">
+            <input
+              id="cbx-disable-encryption"
+              type="checkbox"
+              bind:checked={storageSourceEncryptionDisabled}
+              onchange={() => {
+                if (storageSourceEncryptionDisabled) {
+                  storageSourceStoredInManager = false;
+                  pwElm.value = '';
+                  pwConfirmElm.value = '';
+                }
+              }}
+            />
+            <label for="cbx-disable-encryption" class="ml-2 mr-6">Disable Password Encryption</label
+            >
+          </div>
+        {/if}
+      {/if}
+      {#if storageSourceStoredInManager || storageSourceEncryptionDisabled}
+        <div class="flex items-center my-4 max-w-xs">
+          <Fa icon={faTriangleExclamation} />
+          <span class="ml-2">
+            Make sure to understand the
+            <a
+              class="text-red-500"
+              href="https://github.com/ttu-ttu/ebook-reader?tab=readme-ov-file#security-considerations"
+              target="_blank"
+            >
+              Implications
+            </a>
+            of your choosen Settings
+          </span>
+        </div>
+      {/if}
+      {#if error}
+        <div class="text-red-500">Error: {error}</div>
+      {/if}
+    </div>
+  {/snippet}
+  {#snippet footer()}
+    <div class="mt-4 flex grow justify-between">
+      <button class={buttonClasses} onclick={() => closeDialog()}>
+        Cancel
         <Ripple />
       </button>
-      <div class="my-4 text-center">{handleFsPath || 'Nothing selected'}</div>
-    {:else}
-      {#if storageSourceType === StorageKey.WEBDAV}
-        <p class="mb-2 text-sm">
-          Use a dedicated, existing WebDAV folder. Select Is Source Default to show WebDAV in the
-          book manager.
-        </p>
-        <input
-          required
-          type="url"
-          placeholder="WebDAV folder URL"
-          bind:value={webDavUrl}
-          on:input={() => {
-            testResult = '';
-            storageSourceClientSecret = '';
-          }}
-        />
-        <input
-          class="mt-4"
-          required
-          placeholder="WebDAV username"
-          bind:value={storageSourceClientId}
-          on:input={() => (testResult = '')}
-        />
-        <input
-          class="mt-4"
-          required
-          type="password"
-          placeholder="App token"
-          autocomplete="new-password"
-          bind:value={storageSourceClientSecret}
-          on:input={() => (testResult = '')}
-        />
-        <button class={buttonClasses} disabled={testing} on:click={testWebDav}
-          >Test connection</button
-        >
-        <p role="status">{testResult}</p>
-        <p class="mt-4 text-sm">
-          Choose a separate password to encrypt these credentials on this device.
-        </p>
-      {:else}
-        <input required type="text" placeholder="Client ID" bind:value={storageSourceClientId} />
-        <input
-          class="mt-4"
-          type="text"
-          placeholder="Client Secret"
-          bind:value={storageSourceClientSecret}
-        />
-      {/if}
-      <input
-        class="mt-4"
-        type="password"
-        placeholder="Password"
-        required={!storageSourceEncryptionDisabled}
-        disabled={storageSourceEncryptionDisabled}
-        bind:this={pwElm}
-      />
-      <input
-        class="mt-4"
-        type="password"
-        placeholder="Confirm Password"
-        required={!storageSourceEncryptionDisabled}
-        disabled={storageSourceEncryptionDisabled}
-        bind:this={pwConfirmElm}
-      />
-      {#if passwordManagerAvailable}
-        <div class="mt-4">
-          <input
-            id="cbx-store-in-manager"
-            type="checkbox"
-            bind:checked={storageSourceStoredInManager}
-            on:change={() => {
-              if (storageSourceStoredInManager && storageSourceEncryptionDisabled) {
-                storageSourceEncryptionDisabled = false;
-              }
-            }}
-          />
-          <label for="cbx-store-in-manager" class="ml-2 mr-6">Store in Password Manager</label>
-        </div>
-      {/if}
-      {#if storageSourceType !== StorageKey.WEBDAV}
-        <div class="mt-4">
-          <input
-            id="cbx-disable-encryption"
-            type="checkbox"
-            bind:checked={storageSourceEncryptionDisabled}
-            on:change={() => {
-              if (storageSourceEncryptionDisabled) {
-                storageSourceStoredInManager = false;
-                pwElm.value = '';
-                pwConfirmElm.value = '';
-              }
-            }}
-          />
-          <label for="cbx-disable-encryption" class="ml-2 mr-6">Disable Password Encryption</label>
-        </div>
-      {/if}
-    {/if}
-    {#if storageSourceStoredInManager || storageSourceEncryptionDisabled}
-      <div class="flex items-center my-4 max-w-xs">
-        <Fa icon={faTriangleExclamation} />
-        <span class="ml-2">
-          Make sure to understand the
-          <a
-            class="text-red-500"
-            href="https://github.com/ttu-ttu/ebook-reader?tab=readme-ov-file#security-considerations"
-            target="_blank"
-          >
-            Implications
-          </a>
-          of your choosen Settings
-        </span>
-      </div>
-    {/if}
-    {#if error}
-      <div class="text-red-500">Error: {error}</div>
-    {/if}
-  </div>
-  <div class="mt-4 flex grow justify-between" slot="footer">
-    <button class={buttonClasses} on:click={() => closeDialog()}>
-      Cancel
-      <Ripple />
-    </button>
-    <button class={buttonClasses} on:click={save}>
-      Save
-      <Ripple />
-    </button>
-  </div>
+      <button class={buttonClasses} onclick={save}>
+        Save
+        <Ripple />
+      </button>
+    </div>
+  {/snippet}
 </DialogTemplate>
 
 <style>

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { run } from 'svelte/legacy';
+
   import { faXmark, faChevronLeft, faChevronRight } from '@fortawesome/free-solid-svg-icons';
   import {
     getChapterData,
@@ -15,49 +17,20 @@
   import { onMount } from 'svelte';
   import Fa from 'svelte-fa';
 
-  export let sectionData: SectionWithProgress[] = [];
-  export let exploredCharCount = 0;
-  export let verticalMode: boolean;
-  export let wasTrackerPaused: boolean;
-
-  let chapters: SectionWithProgress[] = [];
-  let currentChapter: SectionWithProgress;
-  let currentChapterIndex = -1;
-  let currentChapterCharacterProgress = '0/0';
-  let currentChapterProgress = '0.00';
-
-  $: prevChapterAvailable = verticalMode
-    ? currentChapterIndex < chapters.length - 1
-    : !!currentChapterIndex;
-  $: nextChapterAvailable = verticalMode
-    ? !!currentChapterIndex
-    : currentChapterIndex < chapters.length - 1;
-
-  $: if (sectionData) {
-    const [mainChapters, chapterIndex, referenceId] = getChapterData(sectionData);
-    const relevantSections = sectionData.filter(
-      (section) => section.reference === referenceId || section.parentChapter === referenceId
-    );
-
-    currentChapterProgress = getWeightedAverage(
-      relevantSections.map((section) => section.progress),
-      relevantSections.map((section) => section.charactersWeight)
-    ).toFixed(2);
-    chapters = mainChapters;
-    currentChapterIndex = chapterIndex;
-    currentChapter = mainChapters[currentChapterIndex];
+  interface Props {
+    sectionData?: SectionWithProgress[];
+    exploredCharCount?: number;
+    verticalMode: boolean;
+    wasTrackerPaused: boolean;
   }
 
-  $: if (currentChapter) {
-    scrollToChapterItem(document.getElementById(`for${currentChapter.reference}`));
+  let { sectionData = [], exploredCharCount = 0, verticalMode, wasTrackerPaused }: Props = $props();
 
-    const endCharacter = currentChapter.characters as number;
-
-    currentChapterCharacterProgress = `${Math.min(
-      Math.max(exploredCharCount - (currentChapter.startCharacter as number), 0),
-      endCharacter
-    )} / ${endCharacter}`;
-  }
+  let chapters: SectionWithProgress[] = $state([]);
+  let currentChapter = $state<SectionWithProgress>()!;
+  let currentChapterIndex = $state(-1);
+  let currentChapterCharacterProgress = $state('0/0');
+  let currentChapterProgress = $state('0.00');
 
   onMount(() => {
     $skipKeyDownListener$ = true;
@@ -125,6 +98,40 @@
       isTrackerPaused$.next(false);
     }
   }
+  run(() => {
+    if (sectionData) {
+      const [mainChapters, chapterIndex, referenceId] = getChapterData(sectionData);
+      const relevantSections = sectionData.filter(
+        (section) => section.reference === referenceId || section.parentChapter === referenceId
+      );
+
+      currentChapterProgress = getWeightedAverage(
+        relevantSections.map((section) => section.progress),
+        relevantSections.map((section) => section.charactersWeight)
+      ).toFixed(2);
+      chapters = mainChapters;
+      currentChapterIndex = chapterIndex;
+      currentChapter = mainChapters[currentChapterIndex];
+    }
+  });
+  let prevChapterAvailable = $derived(
+    verticalMode ? currentChapterIndex < chapters.length - 1 : !!currentChapterIndex
+  );
+  let nextChapterAvailable = $derived(
+    verticalMode ? !!currentChapterIndex : currentChapterIndex < chapters.length - 1
+  );
+  run(() => {
+    if (currentChapter) {
+      scrollToChapterItem(document.getElementById(`for${currentChapter.reference}`));
+
+      const endCharacter = currentChapter.characters as number;
+
+      currentChapterCharacterProgress = `${Math.min(
+        Math.max(exploredCharCount - (currentChapter.startCharacter as number), 0),
+        endCharacter
+      )} / ${endCharacter}`;
+    }
+  });
 </script>
 
 <div class="flex justify-between p-4">
@@ -134,8 +141,8 @@
     role="button"
     title="Close Table of Contents"
     class="flex items-end md:items-center"
-    on:click={closeTocMenu}
-    on:keyup={dummyFn}
+    onclick={closeTocMenu}
+    onkeyup={dummyFn}
   >
     <Fa icon={faXmark} />
   </div>
@@ -152,8 +159,8 @@
         class:opacity-30={chapter.progress === 100 && chapter !== currentChapter}
         class:hover:opacity-100={chapter.progress === 100 && chapter !== currentChapter}
         class:hover:opacity-60={chapter.progress < 100 || chapter === currentChapter}
-        on:click={() => goToChapter(chapter.reference, true)}
-        on:keyup={dummyFn}
+        onclick={() => goToChapter(chapter.reference, true)}
+        onkeyup={dummyFn}
       >
         {chapter.label}
       </div>
@@ -169,8 +176,8 @@
     role="button"
     title={prevChapterAvailable ? `${verticalMode ? 'Next' : 'Previous'} Chapter` : ''}
     class:opacity-30={!prevChapterAvailable}
-    on:click={() => changeChapter(prevChapterAvailable, verticalMode ? 1 : -1)}
-    on:keyup={dummyFn}
+    onclick={() => changeChapter(prevChapterAvailable, verticalMode ? 1 : -1)}
+    onkeyup={dummyFn}
   >
     <Fa icon={faChevronLeft} />
   </div>
@@ -179,8 +186,8 @@
     role="button"
     title={nextChapterAvailable ? `${verticalMode ? 'Previous' : 'Next'} Chapter` : ''}
     class:opacity-30={!nextChapterAvailable}
-    on:click={() => changeChapter(nextChapterAvailable, verticalMode ? -1 : 1)}
-    on:keyup={dummyFn}
+    onclick={() => changeChapter(nextChapterAvailable, verticalMode ? -1 : 1)}
+    onkeyup={dummyFn}
   >
     <Fa icon={faChevronRight} />
   </div>

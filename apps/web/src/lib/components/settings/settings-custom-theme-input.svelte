@@ -2,9 +2,13 @@
   import type { CustomThemeValue, ThemeOption } from '$lib/data/theme-option';
   import { createEventDispatcher } from 'svelte';
 
-  export let label: string;
-  export let attribute: keyof ThemeOption;
-  export let values: CustomThemeValue;
+  interface Props {
+    label: string;
+    attribute: keyof ThemeOption;
+    values: CustomThemeValue;
+  }
+
+  let { label, attribute, values }: Props = $props();
 
   const dispatch = createEventDispatcher<{
     color: { attribute: keyof ThemeOption; value: string };
@@ -36,7 +40,7 @@
   type="color"
   class="border border-black"
   value={values.hexExpression}
-  on:change={handleColorChange}
+  onchange={handleColorChange}
 />
 <input
   type="number"
@@ -44,5 +48,5 @@
   min="0"
   max="1"
   value={values.alphaValue}
-  on:change={handleAlphaChange}
+  onchange={handleAlphaChange}
 />

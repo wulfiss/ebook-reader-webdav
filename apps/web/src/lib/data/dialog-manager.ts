@@ -14,7 +14,7 @@ export interface SyncSelection {
 }
 
 export interface Dialog {
-  component: (new (...args: any[]) => any) | string;
+  component: import('svelte').Component<any> | string;
   props?: Record<string, any>;
   disableCloseOnClick?: boolean;
   zIndex?: string;

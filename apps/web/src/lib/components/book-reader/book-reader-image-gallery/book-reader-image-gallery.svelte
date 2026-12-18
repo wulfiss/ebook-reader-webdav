@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { run, nonpassive } from 'svelte/legacy';
+
   import { onKeyDownReaderImageGallery } from '../../../../routes/b/on-keydown-reader';
   import { faChevronLeft, faChevronRight, faXmark } from '@fortawesome/free-solid-svg-icons';
   import { readerImageGalleryPictures$ } from '$lib/components/book-reader/book-reader-image-gallery/book-reader-image-gallery';
@@ -12,22 +14,28 @@
   import Fa from 'svelte-fa';
   import { fly } from 'svelte/transition';
 
-  export let fontColor: string;
-  export let backgroundColor: string;
+  interface Props {
+    fontColor: string;
+    backgroundColor: string;
+  }
+
+  let { fontColor, backgroundColor }: Props = $props();
 
   const dispatch = createEventDispatcher<{
     close: void;
   }>();
 
-  let contentContainer: HTMLElement;
-  let imageContainer: HTMLElement;
-  let selectedImageIndex = window.matchMedia('(min-width: 1024px)').matches ? 0 : -1;
+  let contentContainer = $state<HTMLElement>()!;
+  let imageContainer = $state<HTMLElement>()!;
+  let selectedImageIndex = $state(window.matchMedia('(min-width: 1024px)').matches ? 0 : -1);
 
-  $: selectedImage = $readerImageGalleryPictures$[selectedImageIndex];
+  let selectedImage = $derived($readerImageGalleryPictures$[selectedImageIndex]);
 
-  $: if (imageContainer && selectedImage) {
-    imageContainer.focus();
-  }
+  run(() => {
+    if (imageContainer && selectedImage) {
+      imageContainer.focus();
+    }
+  });
 
   onMount(() => {
     $skipKeyDownListener$ = true;
@@ -120,7 +128,15 @@
   }
 </script>
 
-<svelte:window on:keydown={onKeyDown} on:wheel|nonpassive={onWheel} />
+<svelte:window
+  onkeydown={onKeyDown}
+  use:nonpassive={[
+    'wheel',
+    () => (event: Event) => {
+      if (event instanceof WheelEvent) onWheel(event);
+    }
+  ]}
+/>
 <div
   class="flex h-full w-full writing-horizontal-tb fixed top-0 left-0 z-[60]"
   style:color={fontColor}
@@ -139,7 +155,7 @@
       <button
         title="Close Image Gallery"
         class="flex items-end md:items-center"
-        on:click={closeReaderImageGallery}
+        onclick={closeReaderImageGallery}
       >
         <Fa icon={faXmark} />
       </button>
@@ -150,8 +166,10 @@
         <button
           class="flex justify-center my-4"
           class:spoiler={showSpoiler}
+          aria-label={showSpoiler ? 'Show Image' : 'Select Image'}
           data-image-index={urlIndex}
-          on:click={() => {
+          onclick={() => {
+            if (showSpoiler) toggleGalleryPictureSpoiler(readerImageGalleryPicture.url);
             if (window.matchMedia('(min-width: 1024px)').matches) {
               selectedImageIndex = urlIndex;
             }
@@ -163,14 +181,7 @@
             class="max-h-96 lg:max-h-64"
           />
           {#if showSpoiler}
-            <button
-              title="Show Image"
-              class="spoiler-label"
-              aria-hidden="true"
-              on:click={() => toggleGalleryPictureSpoiler(readerImageGalleryPicture.url)}
-            >
-              ネタバレ
-            </button>
+            <span title="Show Image" class="spoiler-label" aria-hidden="true"> ネタバレ </span>
           {/if}
         </button>
       {/each}
@@ -188,7 +199,7 @@
           title="Previous Image"
           class="mx-4 text-5xl hover:text-red-500"
           class:invisible={!selectedImageIndex}
-          on:click={previousImage}
+          onclick={previousImage}
         >
           <Fa icon={faChevronLeft} />
         </button>
@@ -199,7 +210,7 @@
               title="Show Image"
               class="spoiler-label"
               aria-hidden="true"
-              on:click={() => toggleGalleryPictureSpoiler(selectedImage.url)}
+              onclick={() => toggleGalleryPictureSpoiler(selectedImage.url)}
             >
               ネタバレ
             </button>
@@ -209,7 +220,7 @@
           title="Next Image"
           class="mx-4 text-5xl hover:text-red-500"
           class:invisible={selectedImageIndex === $readerImageGalleryPictures$.length - 1}
-          on:click={nextImage}
+          onclick={nextImage}
         >
           <Fa icon={faChevronRight} />
         </button>

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { run } from 'svelte/legacy';
+
   import {
     getDefaultStatistic,
     isTrackerPaused$,
@@ -58,16 +60,31 @@
   import { quintInOut } from 'svelte/easing';
   import { fly } from 'svelte/transition';
 
-  export let fontColor: string;
-  export let backgroundColor: string;
-  export let bookTitle: string;
-  export let wasTrackerPaused: boolean;
-  export let exploredCharCount: number;
-  export let bookCharCount: number;
-  export let sectionData: SectionWithProgress[];
-  export let frozenPosition: number;
-  export let autoScroller: AutoScroller | undefined;
-  export let blockDataUpdates: boolean;
+  interface Props {
+    fontColor: string;
+    backgroundColor: string;
+    bookTitle: string;
+    wasTrackerPaused: boolean;
+    exploredCharCount: number;
+    bookCharCount: number;
+    sectionData: SectionWithProgress[];
+    frozenPosition: number;
+    autoScroller: AutoScroller | undefined;
+    blockDataUpdates: boolean;
+  }
+
+  let {
+    fontColor,
+    backgroundColor,
+    bookTitle,
+    wasTrackerPaused = $bindable(),
+    exploredCharCount,
+    bookCharCount,
+    sectionData,
+    frozenPosition,
+    autoScroller,
+    blockDataUpdates
+  }: Props = $props();
 
   export function processStatistics(
     characterDiff: number,
@@ -244,36 +261,36 @@
     }
   }
 
-  let yomiPopover: HTMLElement | null;
-  let jpdbPopover: HTMLElement | null;
-  let actionInProgress = false;
-  let hadError = false;
+  let yomiPopover: HTMLElement | null = $state(null);
+  let jpdbPopover: HTMLElement | null = $state(null);
+  let actionInProgress = $state(false);
+  let hadError = $state(false);
   let pausedByAutoPause = false;
-  let visibilityState: DocumentVisibilityState;
-  let currentReadingGoalStart = '';
-  let currentReadingGoalEnd = '';
-  let remainingTimeInReadingGoalWindow = '';
-  let currentReadingGoal: ReadingGoal | undefined;
-  let currentTimeGoal = 0;
-  let currentCharacterGoal = 0;
+  let visibilityState = $state<DocumentVisibilityState>()!;
+  let currentReadingGoalStart = $state('');
+  let currentReadingGoalEnd = $state('');
+  let remainingTimeInReadingGoalWindow = $state('');
+  let currentReadingGoal: ReadingGoal | undefined = $state();
+  let currentTimeGoal = $state(0);
+  let currentCharacterGoal = $state(0);
   let statistics = new Map<string, BooksDbStatistic>();
-  let todayKey = getDateKey($startDayHoursForTracker$);
-  let sessionStatistics = getDefaultStatistic(bookTitle, todayKey);
-  let todaysStatistics = getDefaultStatistic(bookTitle, todayKey);
+  let todayKey = $state(getDateKey($startDayHoursForTracker$));
+  let sessionStatistics = $state(getDefaultStatistic(bookTitle, todayKey));
+  let todaysStatistics = $state(getDefaultStatistic(bookTitle, todayKey));
   let allTimeStatistics = getDefaultStatistic(bookTitle, todayKey);
   let bookCompletionStatistics:
     | Omit<BooksDbStatistic, 'title' | 'lastStatisticModified'>
-    | undefined;
-  let bookStartDate = todayKey;
-  let timeToFinishBook = 'N/A';
-  let lastExploredCharCount = exploredCharCount;
-  let previousLastExploredCharCount = 0;
-  let trackingHistory: TrackingHistory[] = [];
+    | undefined = $state();
+  let bookStartDate = $state(todayKey);
+  let timeToFinishBook = $state('N/A');
+  let lastExploredCharCount = $state(exploredCharCount);
+  let previousLastExploredCharCount = $state(0);
+  let trackingHistory: TrackingHistory[] = $state([]);
   let historyIndex = 0;
-  let autoScrollerStatistics: BooksDbStatistic | undefined;
-  let autoScrollerTimer$: Observable<''> | undefined;
-  let lastExploredCharCountScroller = exploredCharCount;
-  let statisticsToStore = new Set<string>();
+  let autoScrollerStatistics: BooksDbStatistic | undefined = $state();
+  let autoScrollerTimer$: Observable<''> | undefined = $state();
+  let lastExploredCharCountScroller = $state(exploredCharCount);
+  let statisticsToStore = $state(new Set<string>());
   let lastTrackerTick = 0;
   let lastTrackerFlushTime = 0;
   let trackerIdleTime = 0;
@@ -323,68 +340,6 @@
     ),
     reduceToEmptyString()
   );
-
-  $: hasReadingGoal = !!($readingGoal$.goalStartDate && todayKey >= $readingGoal$.goalStartDate);
-
-  $: handleVisibilityChange(visibilityState);
-
-  $: updateReadingGoalWindowForPausedState($isTrackerMenuOpen$);
-
-  $: if (!$isTrackerPaused$) {
-    updateLastExploredCharCount();
-  }
-
-  $: if (autoScroller && !autoScrollerTimer$) {
-    autoScrollerTimer$ = autoScroller.wasAutoScrollerEnabled$.pipe(
-      tap((isEnabled) => {
-        if (isEnabled) {
-          todayKey = getDateKey($startDayHoursForTracker$);
-          autoScrollerStatistics = getDefaultStatistic(bookTitle, todayKey);
-          lastExploredCharCountScroller = exploredCharCount;
-        } else {
-          autoScrollerStatistics = undefined;
-        }
-      }),
-      switchMap((isEnabled) => (isEnabled ? interval(1000) : NEVER)),
-      tap(() => {
-        if (!autoScrollerStatistics) {
-          return;
-        }
-
-        const diff = exploredCharCount - lastExploredCharCountScroller;
-
-        lastExploredCharCountScroller = exploredCharCount;
-        autoScrollerStatistics = {
-          ...updateStatistic(autoScrollerStatistics, 1, diff, Date.now())
-        };
-      }),
-      reduceToEmptyString()
-    );
-  }
-
-  $: if ($trackerAutoPause$ !== TrackerAutoPause.OFF && !yomiPopover) {
-    yomiPopover = document.querySelector(
-      '.yomichan-popup,.yomichan-float,.yomitan-popup,.yomitan-float'
-    );
-
-    if (!yomiPopover) {
-      yomiObserver.observe(document.body, { childList: true, subtree: false });
-    }
-  } else {
-    yomiObserver.disconnect();
-  }
-
-  $: if ($trackerAutoPause$ !== TrackerAutoPause.OFF && !$trackerPopupDetection$) {
-    if (yomiPopover) {
-      dictionaryObserver.observe(yomiPopover, { attributes: true });
-    }
-
-    if (jpdbPopover) {
-      dictionaryObserver.observe(jpdbPopover, { attributes: true });
-    }
-  } else {
-    dictionaryObserver.disconnect();
-  }
 
   onMount(init);
 
@@ -759,13 +714,82 @@
         )
       : 'N/A';
   }
+  run(() => {
+    if (autoScroller && !autoScrollerTimer$) {
+      autoScrollerTimer$ = autoScroller.wasAutoScrollerEnabled$.pipe(
+        tap((isEnabled) => {
+          if (isEnabled) {
+            todayKey = getDateKey($startDayHoursForTracker$);
+            autoScrollerStatistics = getDefaultStatistic(bookTitle, todayKey);
+            lastExploredCharCountScroller = exploredCharCount;
+          } else {
+            autoScrollerStatistics = undefined;
+          }
+        }),
+        switchMap((isEnabled) => (isEnabled ? interval(1000) : NEVER)),
+        tap(() => {
+          if (!autoScrollerStatistics) {
+            return;
+          }
+
+          const diff = exploredCharCount - lastExploredCharCountScroller;
+
+          lastExploredCharCountScroller = exploredCharCount;
+          autoScrollerStatistics = {
+            ...updateStatistic(autoScrollerStatistics, 1, diff, Date.now())
+          };
+        }),
+        reduceToEmptyString()
+      );
+    }
+  });
+  let hasReadingGoal = $derived(
+    !!($readingGoal$.goalStartDate && todayKey >= $readingGoal$.goalStartDate)
+  );
+  run(() => {
+    handleVisibilityChange(visibilityState);
+  });
+  run(() => {
+    updateReadingGoalWindowForPausedState($isTrackerMenuOpen$);
+  });
+  run(() => {
+    if (!$isTrackerPaused$) {
+      updateLastExploredCharCount();
+    }
+  });
+  run(() => {
+    if ($trackerAutoPause$ !== TrackerAutoPause.OFF && !yomiPopover) {
+      yomiPopover = document.querySelector(
+        '.yomichan-popup,.yomichan-float,.yomitan-popup,.yomitan-float'
+      );
+
+      if (!yomiPopover) {
+        yomiObserver.observe(document.body, { childList: true, subtree: false });
+      }
+    } else {
+      yomiObserver.disconnect();
+    }
+  });
+  run(() => {
+    if ($trackerAutoPause$ !== TrackerAutoPause.OFF && !$trackerPopupDetection$) {
+      if (yomiPopover) {
+        dictionaryObserver.observe(yomiPopover, { attributes: true });
+      }
+
+      if (jpdbPopover) {
+        dictionaryObserver.observe(jpdbPopover, { attributes: true });
+      }
+    } else {
+      dictionaryObserver.disconnect();
+    }
+  });
 </script>
 
 {$readingTracker$ ?? ''}
 {$updateTrackerIdleTime$ ?? ''}
 {$autoScrollerTimer$ ?? ''}
 
-<svelte:window on:blur={handleBlur} on:focus={handleFocus} />
+<svelte:window onblur={handleBlur} onfocus={handleFocus} />
 <svelte:document bind:visibilityState />
 
 {#if $isTrackerMenuOpen$}

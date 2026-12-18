@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { run } from 'svelte/legacy';
+
   import StatisticsContent from '$lib/components/statistics/statistics-content.svelte';
   import StatisticsHeader from '$lib/components/statistics/statistics-header.svelte';
   import StatisticsSettings from '$lib/components/statistics/statistics-settings.svelte';
@@ -34,11 +36,7 @@
     share()
   );
 
-  let showStatisticsSettings = false;
-
-  $: if ($lastStatisticsRangeTemplate$ || $lastStartDayOfWeek$ > -1) {
-    tick().then(() => setSelectedStatisticsDays());
-  }
+  let showStatisticsSettings = $state(false);
 
   onDestroy(() => ($preFilteredTitlesForStatistics$ = new Set()));
 
@@ -123,6 +121,11 @@
         break;
     }
   }
+  run(() => {
+    if ($lastStatisticsRangeTemplate$ || $lastStartDayOfWeek$ > -1) {
+      tick().then(() => setSelectedStatisticsDays());
+    }
+  });
 </script>
 
 <StatisticsHeader currentBookId={$currentBookId$} bind:showStatisticsSettings />

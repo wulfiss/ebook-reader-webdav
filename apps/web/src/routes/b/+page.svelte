@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { run, stopPropagation } from 'svelte/legacy';
+
   import {
     auditTime,
     debounceTime,
@@ -182,45 +184,45 @@
     pulseElement
   } from '$lib/functions/range-util';
 
-  let showSpinner = true;
-  let showHeader = false;
-  let isBookmarkScreen = false;
-  let showFooter = true;
-  let exploredCharCount = 0;
-  let bookCharCount = 0;
-  let autoScroller: AutoScroller | undefined;
-  let bookmarkManager: BookmarkManager | undefined;
-  let pageManager: PageManager | undefined;
-  let bookmarkData: Promise<BooksDbBookmarkData | undefined> = Promise.resolve(undefined);
-  let customReadingPointTop = -2;
-  let customReadingPointLeft = -2;
-  let customReadingPoint = $verticalMode$
-    ? $verticalCustomReadingPosition$
-    : $horizontalCustomReadingPosition$;
-  let customReadingPointScrollOffset = 0;
-  let customReadingPointRange: Range | undefined;
+  let showSpinner = $state(true);
+  let showHeader = $state(false);
+  let isBookmarkScreen = $state(false);
+  let showFooter = $state(true);
+  let exploredCharCount = $state(0);
+  let bookCharCount = $state(0);
+  let autoScroller: AutoScroller | undefined = $state();
+  let bookmarkManager: BookmarkManager | undefined = $state();
+  let pageManager: PageManager | undefined = $state();
+  let bookmarkData: Promise<BooksDbBookmarkData | undefined> = $state(Promise.resolve(undefined));
+  let customReadingPointTop = $state(-2);
+  let customReadingPointLeft = $state(-2);
+  let customReadingPoint = $state(
+    $verticalMode$ ? $verticalCustomReadingPosition$ : $horizontalCustomReadingPosition$
+  );
+  let customReadingPointScrollOffset = $state(0);
+  let customReadingPointRange: Range | undefined = $state();
   let lastSelectedRange: Range | undefined;
   let lastSelectedRangeWasEmpty = true;
-  let isSelectingCustomReadingPoint = false;
-  let showCustomReadingPoint = false;
+  let isSelectingCustomReadingPoint = $state(false);
+  let showCustomReadingPoint = $state(false);
   let localStorageHandler: BrowserStorageHandler;
-  let dataToReplicate: StorageDataType[] = [];
+  let dataToReplicate: StorageDataType[] = $state([]);
   let dataToReplicateQueue: StorageDataType[] = [];
-  let externalStorageHandler: BaseStorageHandler | undefined;
-  let externalStorageErrors = 0;
-  let isReplicating = false;
-  let storedExploredCharacter = 0;
-  let hasBookmarkData = false;
-  let blockDataUpdates = false;
-  let trackerElm: BookReadingTracker;
-  let showTrackerIcon = false;
-  let wasTrackerPaused = true;
-  let frozenPosition = -1;
-  let skipFirstFreezeChange = false;
-  let bookCompleted = false;
-  let confettiWidthModifier = 36;
-  let confettiMaxRuns = 0;
-  let showReaderImageGallery = false;
+  let externalStorageHandler: BaseStorageHandler | undefined = $state();
+  let externalStorageErrors = $state(0);
+  let isReplicating = $state(false);
+  let storedExploredCharacter = $state(0);
+  let hasBookmarkData = $state(false);
+  let blockDataUpdates = $state(false);
+  let trackerElm = $state<BookReadingTracker>()!;
+  let showTrackerIcon = $state(false);
+  let wasTrackerPaused = $state(true);
+  let frozenPosition = $state(-1);
+  let skipFirstFreezeChange = $state(false);
+  let bookCompleted = $state(false);
+  let confettiWidthModifier = $state(36);
+  let confettiMaxRuns = $state(0);
+  let showReaderImageGallery = $state(false);
   let dismissDialogs = true;
   let syncedResolver: () => void;
 
@@ -491,68 +493,6 @@
     }),
     reduceToEmptyString()
   );
-
-  $: if ($tocIsOpen$) {
-    autoScroller?.off();
-  }
-
-  $: if (browser && bookCharCount) {
-    document.dispatchEvent(new CustomEvent(PAGE_CHANGE, { detail: { exploredCharCount } }));
-  }
-
-  $: if (browser) {
-    document.dispatchEvent(new CustomEvent(PAGE_CHANGE, { detail: { bookCharCount } }));
-  }
-
-  $: if (showCustomReadingPoint) {
-    pauseTracker();
-
-    pulseElement(customReadingPointRange?.endContainer?.parentElement, 'add', 1);
-
-    fromEvent(document, 'click')
-      .pipe(skip(1), take(1))
-      .subscribe(() => {
-        showCustomReadingPoint = false;
-        pulseElement(customReadingPointRange?.endContainer?.parentElement, 'remove', 1);
-        restartTrackerAfterCharacterChangeOrTime(1);
-      });
-  }
-
-  $: if (frozenPosition !== -1 && exploredCharCount >= frozenPosition) {
-    if (skipFirstFreezeChange) {
-      skipFirstFreezeChange = false;
-    } else {
-      frozenPosition = -1;
-    }
-  }
-
-  $: isPaginated = $viewMode$ === ViewMode.Paginated;
-
-  $: firstDimensionMargin =
-    browser && $enableTapEdgeToFlip$ && isPaginated && $verticalMode$
-      ? limitToRange(convertRemToPixels(window, 0.5), window.innerWidth, $firstDimensionMargin$)
-      : ($firstDimensionMargin$ ?? 0);
-
-  $: tapButtonHeight = `calc(100% - ${showHeader ? 5 : 4}rem)`;
-
-  $: tapButtonTop = `${showHeader ? 3 : 2}rem`;
-
-  $: footerChapterProgress = getCurrentChapterProgress($sectionData$);
-
-  $: upSyncEnabled =
-    externalStorageHandler &&
-    ($autoReplication$ === AutoReplicationType.Up || $autoReplication$ === AutoReplicationType.All);
-
-  $: bookmarkData.then((data) => {
-    hasBookmarkData = !!data;
-    storedExploredCharacter = data?.exploredCharCount || 0;
-  });
-
-  /** Experimental Code - May be removed any time without warning */
-
-  $: if (browser) {
-    document.dispatchEvent(new CustomEvent(SKIPKEYLISTENER, { detail: $skipKeyDownListener$ }));
-  }
 
   onMount(() => document.addEventListener('ttu-action', handleAction, false));
 
@@ -1574,6 +1514,72 @@
       }
     }
   }
+  run(() => {
+    if ($tocIsOpen$) {
+      autoScroller?.off();
+    }
+  });
+  run(() => {
+    if (browser && bookCharCount) {
+      document.dispatchEvent(new CustomEvent(PAGE_CHANGE, { detail: { exploredCharCount } }));
+    }
+  });
+  run(() => {
+    if (browser) {
+      document.dispatchEvent(new CustomEvent(PAGE_CHANGE, { detail: { bookCharCount } }));
+    }
+  });
+  run(() => {
+    if (showCustomReadingPoint) {
+      pauseTracker();
+
+      pulseElement(customReadingPointRange?.endContainer?.parentElement, 'add', 1);
+
+      fromEvent(document, 'click')
+        .pipe(skip(1), take(1))
+        .subscribe(() => {
+          showCustomReadingPoint = false;
+          pulseElement(customReadingPointRange?.endContainer?.parentElement, 'remove', 1);
+          restartTrackerAfterCharacterChangeOrTime(1);
+        });
+    }
+  });
+  run(() => {
+    if (frozenPosition !== -1 && exploredCharCount >= frozenPosition) {
+      if (skipFirstFreezeChange) {
+        skipFirstFreezeChange = false;
+      } else {
+        frozenPosition = -1;
+      }
+    }
+  });
+  let isPaginated = $derived($viewMode$ === ViewMode.Paginated);
+  let firstDimensionMargin = $derived(
+    browser && $enableTapEdgeToFlip$ && isPaginated && $verticalMode$
+      ? limitToRange(convertRemToPixels(window, 0.5), window.innerWidth, $firstDimensionMargin$)
+      : ($firstDimensionMargin$ ?? 0)
+  );
+  let tapButtonHeight = $derived(`calc(100% - ${showHeader ? 5 : 4}rem)`);
+  let tapButtonTop = $derived(`${showHeader ? 3 : 2}rem`);
+  let footerChapterProgress = $derived(getCurrentChapterProgress($sectionData$));
+  let upSyncEnabled = $derived(
+    externalStorageHandler &&
+      ($autoReplication$ === AutoReplicationType.Up ||
+        $autoReplication$ === AutoReplicationType.All)
+  );
+  run(() => {
+    bookmarkData.then((data) => {
+      hasBookmarkData = !!data;
+      storedExploredCharacter = data?.exploredCharCount || 0;
+    });
+  });
+  /** Experimental Code - May be removed any time without warning */
+
+  run(() => {
+    if (browser) {
+      document.dispatchEvent(new CustomEvent(SKIPKEYLISTENER, { detail: $skipKeyDownListener$ }));
+    }
+  });
 </script>
 
 <svelte:head>
@@ -1582,7 +1588,11 @@
 
 {$collectReaderImageGallerySpoilerToggles$ ?? ''}
 {$handleUpdateImageGalleryPictureSpoilers$ ?? ''}
-<button class="fixed inset-x-0 top-0 z-10 h-8 w-full" on:click={() => (showHeader = true)} />
+<button
+  aria-label="Show reader controls"
+  class="fixed inset-x-0 top-0 z-10 h-8 w-full"
+  onclick={() => (showHeader = true)}
+></button>
 {#if showHeader}
   <div
     class="elevation-4 writing-horizontal-tb fixed inset-x-0 top-0 z-10 w-full"
@@ -1600,7 +1610,7 @@
       showFullscreenButton={fullscreenManager.fullscreenEnabled}
       autoScrollMultiplier={$multiplier$}
       {hasBookmarkData}
-      bind:isBookmarkScreen
+      {isBookmarkScreen}
       on:tocClick={() => {
         pauseTracker();
 
@@ -1786,26 +1796,28 @@
   <div
     class="fixed left-0 z-20 h-[1px] w-full border border-red-500"
     style:top={`${customReadingPointTop}px`}
-  />
+  ></div>
   <div
     class="fixed top-0 z-20 h-full w-[1px] border border-red-500"
     style:left={`${customReadingPointLeft}px`}
-  />
+  ></div>
 {/if}
 
 {#if $enableTapEdgeToFlip$ && isPaginated && !$skipKeyDownListener$}
   <button
+    aria-label={$verticalMode$ ? 'Next page' : 'Previous page'}
     class="fixed left-0 z-10 w-5"
-    on:click={$verticalMode$ ? () => pageManager?.nextPage() : () => pageManager?.prevPage()}
+    onclick={$verticalMode$ ? () => pageManager?.nextPage() : () => pageManager?.prevPage()}
     style:height={tapButtonHeight}
     style:top={tapButtonTop}
-  />
+  ></button>
   <button
+    aria-label={$verticalMode$ ? 'Previous page' : 'Next page'}
     class="fixed right-0 z-10 w-5"
-    on:click={$verticalMode$ ? () => pageManager?.prevPage() : () => pageManager?.nextPage()}
+    onclick={$verticalMode$ ? () => pageManager?.prevPage() : () => pageManager?.nextPage()}
     style:height={tapButtonHeight}
     style:top={tapButtonTop}
-  />
+  ></button>
 {/if}
 
 {#if showSpinner}
@@ -1820,8 +1832,8 @@
   role="button"
   class="writing-horizontal-tb fixed bottom-0 left-0 z-10 flex h-8 w-full items-center justify-between text-xs leading-none"
   style:color={$themeOption$?.tooltipTextFontColor}
-  on:click={() => (showFooter = !showFooter)}
-  on:keyup={dummyFn}
+  onclick={() => (showFooter = !showFooter)}
+  onkeyup={dummyFn}
 >
   <div class="flex h-full">
     {#if showTrackerIcon}
@@ -1843,7 +1855,7 @@
         class="flex h-full w-8 items-center justify-center text-sm sm:text-lg"
         class:text-red-500={externalStorageErrors > 1}
         class:animate-pulse={externalStorageErrors > 1 || isReplicating}
-        on:click|stopPropagation={() => {
+        onclick={stopPropagation(() => {
           if ($statisticsEnabled$) {
             wasTrackerPaused = $isTrackerPaused$;
             isTrackerPaused$.next(true);
@@ -1854,8 +1866,8 @@
               isTrackerPaused$.next(false);
             }
           });
-        }}
-        on:keyup={dummyFn}
+        })}
+        onkeyup={dummyFn}
       >
         <Fa icon={faCloudBolt} />
       </div>
@@ -1879,7 +1891,7 @@
         !$showFooterChapterCharacterCounter$ &&
         !$showFooterChapterPercentage$}
       style:color={$themeOption$?.tooltipTextFontColor}
-      on:click|stopPropagation={({ target }) => {
+      onclick={stopPropagation(({ target }) => {
         if (!$showCharacterCounter$ && !$showPercentage$) {
           return;
         }
@@ -1889,8 +1901,8 @@
         if (target instanceof HTMLElement) {
           pulseElement(target.parentElement || target, 'add', 0.5, 500);
         }
-      }}
-      on:keyup={dummyFn}
+      })}
+      onkeyup={dummyFn}
     >
       <span class="mr-4" class:invisible={!footerChapterProgress}>{footerChapterProgress}</span>
       <span class:invisible={!$showCharacterCounter$ && !$showPercentage$}>{currentProgress}</span>
@@ -1903,9 +1915,9 @@
 {/if}
 
 <svelte:window
-  on:keydown={onKeydown}
-  on:beforeunload={handleUnload}
-  on:resize={() => {
+  onkeydown={onKeydown}
+  onbeforeunload={handleUnload}
+  onresize={() => {
     if ($statisticsEnabled$ && !$isTrackerPaused$) {
       pauseTracker();
 

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { run } from 'svelte/legacy';
+
   import { browser } from '$app/env';
   import { page } from '$app/state';
   import DomainHint from '$lib/components/domain-hint.svelte';
@@ -11,15 +13,15 @@
   import '../app.scss';
 
   import { toStore } from 'svelte/store';
-  const path = toStore(() => page.url.pathname);
-  let dialogs: Dialog[] = [];
-  let clickOnCloseDisabled = false;
-  let zIndex = '';
-
-  $: if (browser) {
-    isMobile$.next(isMobile(window));
-    addUserFonts($userFonts$);
+  interface Props {
+    children?: import('svelte').Snippet;
   }
+
+  let { children }: Props = $props();
+  const path = toStore(() => page.url.pathname);
+  let dialogs: Dialog[] = $state([]);
+  let clickOnCloseDisabled = $state(false);
+  let zIndex = $state('');
 
   if (clearConsoleOnReload && import.meta.hot) {
     // eslint-disable-next-line no-console
@@ -82,6 +84,12 @@
     dialogs = d;
   });
 
+  run(() => {
+    if (browser) {
+      isMobile$.next(isMobile(window));
+      addUserFonts($userFonts$);
+    }
+  });
 </script>
 
 <svelte:window bind:online={$isOnline$} />
@@ -102,7 +110,7 @@
   }}
 />
 
-<slot />
+{@render children?.()}
 
 {#if dialogs.length > 0}
   <div class="writing-horizontal-tb fixed inset-0 z-50 h-full w-full" style:z-index={zIndex}>
@@ -110,13 +118,13 @@
       tabindex="0"
       role="button"
       class="tap-highlight-transparent absolute inset-0 bg-black/[.32]"
-      on:click={() => {
+      onclick={() => {
         if (!clickOnCloseDisabled) {
           closeAllDialogs();
         }
       }}
-      on:keyup={dummyFn}
-    />
+      onkeyup={dummyFn}
+    ></div>
 
     <div
       class="relative top-1/2 left-1/2 inline-block max-w-[80vw] -translate-x-1/2 -translate-y-1/2"
@@ -125,13 +133,13 @@
         {#if typeof dialog.component === 'string'}
           {@html dialog.component}
         {:else}
-          <svelte:component this={dialog.component} {...dialog.props} on:close={closeAllDialogs} />
+          <dialog.component {...dialog.props} on:close={closeAllDialogs} />
         {/if}
       {/each}
     </div>
   </div>
 {/if}
 
-<span style={`font-family: ${$fontFamilyGroupOne$ || 'Noto Serif JP'}`} />
+<span style={`font-family: ${$fontFamilyGroupOne$ || 'Noto Serif JP'}`}></span>
 
 <DomainHint />

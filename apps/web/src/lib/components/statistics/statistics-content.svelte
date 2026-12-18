@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { run } from 'svelte/legacy';
+
   import { onKeyUpStatisticsTab } from '../../../routes/b/on-keydown-reader';
   import { faSpinner } from '@fortawesome/free-solid-svg-icons';
   import { getDefaultStatistic } from '$lib/components/book-reader/book-reading-tracker/book-reading-tracker';
@@ -264,32 +266,15 @@
     reduceToEmptyString()
   );
 
-  let isLoading = true;
-  let today = getStartHoursDate($startDayHoursForTracker$);
-  let todayKey = getDateString(today);
-  let statisticsTitleFilters = new Map<string, boolean>();
-  let titlesInStatisticsDateRange = new Set<string>();
-  let statisticsData: BookStatistic[] = [];
+  let isLoading = $state(true);
+  let today = $state(getStartHoursDate($startDayHoursForTracker$));
+  let todayKey = $state(getDateString(today));
+  let statisticsTitleFilters = $state(new Map<string, boolean>());
+  let titlesInStatisticsDateRange = $state(new Set<string>());
+  let statisticsData: BookStatistic[] = $state([]);
   let statisticsForSelection: BookStatistic[] = [];
-  let aggregratedStatistics: BookStatistic[] = [];
-  let readingGoals: BooksDbReadingGoal[] = [];
-
-  $: statisticsDateRangeLabel = getDateRangeLabel(
-    $lastStatisticsStartDate$,
-    $lastStatisticsEndDate$
-  );
-
-  $: if (
-    statisticsData &&
-    $lastPrimaryReadingDataAggregationMode$ &&
-    $lastStatisticsStartDate$ &&
-    $lastStatisticsEndDate$
-  ) {
-    today = getStartHoursDate($startDayHoursForTracker$);
-    todayKey = getDateString(today);
-
-    updateStatisticsData();
-  }
+  let aggregratedStatistics: BookStatistic[] = $state([]);
+  let readingGoals: BooksDbReadingGoal[] = $state([]);
 
   onMount(init);
 
@@ -800,13 +785,29 @@
 
     return isInDateRange && statisticsTitleFilters.get(statistic.title);
   }
+  let statisticsDateRangeLabel = $derived(
+    getDateRangeLabel($lastStatisticsStartDate$, $lastStatisticsEndDate$)
+  );
+  run(() => {
+    if (
+      statisticsData &&
+      $lastPrimaryReadingDataAggregationMode$ &&
+      $lastStatisticsStartDate$ &&
+      $lastStatisticsEndDate$
+    ) {
+      today = getStartHoursDate($startDayHoursForTracker$);
+      todayKey = getDateString(today);
+
+      updateStatisticsData();
+    }
+  });
 </script>
 
 {$copyStatisticsDataHandler$ ?? ''}
 {$exportStatisticsDataHandler$ ?? ''}
 {$deleteStatisticsDataHandler$ ?? ''}
 {$setStatisticsDatesToAllTimeHandler$ ?? ''}
-<svelte:window on:keyup={onKeyUp} />
+<svelte:window onkeyup={onKeyUp} />
 {#if isLoading}
   <div class="flex fixed items-center justify-center inset-0 h-full w-full text-7xl">
     <Fa icon={faSpinner} spin />
@@ -860,7 +861,7 @@
   </div>
 {/if}
 {#if $statisticsActionInProgress$}
-  <div class="tap-highlight-transparent fixed inset-0 bg-black/[.2] z-[70]" />
+  <div class="tap-highlight-transparent fixed inset-0 bg-black/[.2] z-[70]"></div>
   <div class="flex fixed items-center justify-center inset-0 h-full w-full text-7xl">
     <Fa icon={faSpinner} spin />
   </div>

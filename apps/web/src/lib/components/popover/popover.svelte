@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { run } from 'svelte/legacy';
+
   import { browser } from '$app/env';
   import { popovers } from '$lib/components/popover/popover';
   import { CLOSE_POPOVER } from '$lib/data/events';
@@ -9,35 +11,60 @@
   import { createPopper } from '@popperjs/core/lib/popper-lite';
   import { createEventDispatcher, tick } from 'svelte';
 
-  export let contentText = '';
-  export let containerStyles = '';
-  export let innerContainerStyles = '';
-  export let contentStyles = 'padding: 0';
-  export let eventType = 'click';
-  export let fallbackPlacements = ['left', 'bottom', 'right'];
-  export let placement: Placement = 'top';
-  export let singlePopover = true;
-  export let xOffset = 0;
-  export let yOffset = 10;
+  interface Props {
+    contentText?: string;
+    containerStyles?: string;
+    innerContainerStyles?: string;
+    contentStyles?: string;
+    eventType?: string;
+    fallbackPlacements?: any;
+    placement?: Placement;
+    singlePopover?: boolean;
+    xOffset?: number;
+    yOffset?: number;
+    icon?: import('svelte').Snippet;
+    children?: import('svelte').Snippet;
+    content?: import('svelte').Snippet;
+  }
+
+  let {
+    contentText = '',
+    containerStyles = '',
+    innerContainerStyles = '',
+    contentStyles = 'padding: 0',
+    eventType = 'click',
+    fallbackPlacements = ['left', 'bottom', 'right'],
+    placement = 'top',
+    singlePopover = true,
+    xOffset = 0,
+    yOffset = 10,
+    icon,
+    children,
+    content
+  }: Props = $props();
 
   const dispatch = createEventDispatcher<{
     open: void;
   }>();
 
-  let contentElement: HTMLElement;
-  let iconElement: HTMLElement;
-  let popoverElement: HTMLElement;
+  let contentElement = $state<HTMLElement>()!;
+  let iconElement = $state<HTMLElement>()!;
+  let popoverElement = $state<HTMLElement>()!;
 
-  let id: symbol;
+  let id = $state<symbol>()!;
   let instance: Instance;
-  let isOpen = false;
+  let isOpen = $state(false);
 
-  $: if (browser) {
-    id = Symbol('popover');
-  }
-  $: if (isOpen && singlePopover && !$popovers.includes(id)) {
-    isOpen = false;
-  }
+  run(() => {
+    if (browser) {
+      id = Symbol('popover');
+    }
+  });
+  run(() => {
+    if (isOpen && singlePopover && !$popovers.includes(id)) {
+      isOpen = false;
+    }
+  });
 
   export async function toggleOpen(referenceElement?: HTMLElement | Event) {
     if (isOpen) {
@@ -132,7 +159,7 @@
     if (referenceElement instanceof HTMLElement) {
       targetElement = referenceElement;
     } else {
-      targetElement = $$slots.icon ? iconElement : contentElement;
+      targetElement = icon ? iconElement : contentElement;
     }
 
     return targetElement;
@@ -142,13 +169,13 @@
 <div data-popover class="flex items-center" style={containerStyles}>
   <div
     style={innerContainerStyles}
-    use:conditionalClickHandlerAndClass={!$$slots.icon}
+    use:conditionalClickHandlerAndClass={!icon}
     bind:this={contentElement}
   >
-    <slot />
+    {@render children?.()}
   </div>
-  <div use:conditionalClickHandlerAndClass={$$slots.icon} bind:this={iconElement}>
-    <slot name="icon" />
+  <div use:conditionalClickHandlerAndClass={!!icon} bind:this={iconElement}>
+    {@render icon?.()}
   </div>
 </div>
 
@@ -169,7 +196,7 @@
       }}
     >
       {contentText}
-      <slot name="content" />
+      {@render content?.()}
     </div>
   </div>
 {/if}

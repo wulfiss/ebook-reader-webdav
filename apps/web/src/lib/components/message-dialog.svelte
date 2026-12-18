@@ -4,9 +4,12 @@
   import DialogTemplate from '$lib/components/dialog-template.svelte';
   import Ripple from '$lib/components/ripple.svelte';
 
-  export let title: string;
+  interface Props {
+    title: string;
+    message: string;
+  }
 
-  export let message: string;
+  let { title, message }: Props = $props();
 
   const dispatch = createEventDispatcher<{
     close: void;
@@ -14,14 +17,16 @@
 </script>
 
 <DialogTemplate>
-  <svelte:fragment slot="header">{title}</svelte:fragment>
-  <svelte:fragment slot="content">
+  {#snippet header()}
+    {title}
+  {/snippet}
+  {#snippet content()}
     <p>{message}</p>
-  </svelte:fragment>
-  <svelte:fragment slot="footer">
-    <button class={buttonClasses} on:click={() => dispatch('close')}>
+  {/snippet}
+  {#snippet footer()}
+    <button class={buttonClasses} onclick={() => dispatch('close')}>
       Close
       <Ripple />
     </button>
-  </svelte:fragment>
+  {/snippet}
 </DialogTemplate>
