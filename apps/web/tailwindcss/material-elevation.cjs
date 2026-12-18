@@ -88,6 +88,7 @@ const ambientMap = {
   24: '0px 9px 46px 8px'
 };
 
+/** @param {keyof typeof umbraMap} zValue */
 function boxShadow(zValue) {
   return [
     `${umbraMap[zValue]} rgba(0, 0, 0, ${umbraOpacity})`,
@@ -96,6 +97,7 @@ function boxShadow(zValue) {
   ].join(',');
 }
 
+/** @param {keyof typeof umbraMap} zValue */
 function elevation(zValue) {
   return {
     boxShadow: boxShadow(zValue)
@@ -103,9 +105,9 @@ function elevation(zValue) {
 }
 
 const materialElevation = Array(25)
-  .fill()
+  .fill(null)
   .reduce((acc, _, i) => {
-    acc[`.mdc-elevation--z${i}`] = elevation(i);
+    acc[`.mdc-elevation--z${i}`] = elevation(/** @type {keyof typeof umbraMap} */ (i));
     return acc;
   }, {});
 

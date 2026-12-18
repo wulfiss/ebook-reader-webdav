@@ -1,6 +1,10 @@
 /// <reference lib="webworker" />
 
-import { build, files, prerendered, version } from '$service-worker';
+import { immutable, assets, prerendered as routes } from '$app/manifest';
+import { version } from '$app/env';
+const prerendered = routes.map(({ path }) => '/' + path);
+const build = immutable.map(({ path }) => '/' + path);
+const files = assets.map(({ path }) => '/' + path);
 
 import { pagePath } from '$lib/data/env';
 import { toSearchParams } from '$lib/functions/to-search-params';

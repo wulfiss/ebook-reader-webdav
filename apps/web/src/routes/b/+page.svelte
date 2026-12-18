@@ -21,8 +21,8 @@
   } from 'rxjs';
   import { quintInOut } from 'svelte/easing';
   import { fly } from 'svelte/transition';
-  import { browser } from '$app/environment';
-  import { page } from '$app/stores';
+  import { browser } from '$app/env';
+  import { page } from '$app/state';
   import { goto } from '$app/navigation';
   import { faCloudBolt, faPause, faPlay, faSpinner } from '@fortawesome/free-solid-svg-icons';
   import BookReader from '$lib/components/book-reader/book-reader.svelte';
@@ -236,8 +236,10 @@
     .join(', ');
   const verticalTextOrientation = $verticalMode$ ? $verticalTextOrientation$ : '';
 
-  const bookId$ = iffBrowser(() => readableToObservable(page)).pipe(
-    map((pageObj) => Number(pageObj.url.searchParams.get('id'))),
+  import { toStore } from 'svelte/store';
+  const pageUrl = toStore(() => page.url);
+  const bookId$ = iffBrowser(() => readableToObservable(pageUrl)).pipe(
+    map((pageObj) => Number(pageObj.searchParams.get('id'))),
     shareReplay({ refCount: true, bufferSize: 1 })
   );
 

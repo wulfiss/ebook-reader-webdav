@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { browser } from '$app/environment';
-  import { page } from '$app/stores';
+  import { browser } from '$app/env';
+  import { page } from '$app/state';
   import DomainHint from '$lib/components/domain-hint.svelte';
   import { basePath, clearConsoleOnReload } from '$lib/data/env';
   import { dialogManager, type Dialog } from '$lib/data/dialog-manager';
@@ -10,7 +10,8 @@
   import { MetaTags } from 'svelte-meta-tags';
   import '../app.scss';
 
-  let path = '';
+  import { toStore } from 'svelte/store';
+  const path = toStore(() => page.url.pathname);
   let dialogs: Dialog[] = [];
   let clickOnCloseDisabled = false;
   let zIndex = '';
@@ -81,7 +82,6 @@
     dialogs = d;
   });
 
-  page.subscribe((p) => (path = p.url.pathname));
 </script>
 
 <svelte:window bind:online={$isOnline$} />
@@ -89,7 +89,7 @@
 <MetaTags
   title="ッツ Ebook Reader"
   description="Online e-book reader that supports dictionary extensions like Yomitan"
-  canonical="{basePath}{path !== '/' ? path : ''}"
+  canonical="{basePath}{$path !== '/' ? $path : ''}"
   openGraph={{
     type: 'website',
     images: [

@@ -2,7 +2,7 @@
   import Fa from 'svelte-fa';
   import { createEventDispatcher } from 'svelte';
   import { goto } from '$app/navigation';
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
   import { mergeEntries } from '$lib/components/merged-header-icon/merged-entries';
   import Popover from '$lib/components/popover/popover.svelte';
   import { baseIconClasses } from '$lib/css-classes';
@@ -16,7 +16,7 @@
 
   const dispatch = createEventDispatcher<{ action: string }>();
 
-  const actionItems = items.filter((item) => item.routeId !== $page.route.id);
+  const actionItems = items.filter((item) => item.routeId !== page.route.id);
 
   let menuElm: Popover;
 
