@@ -4,7 +4,8 @@
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "target": "ESNext",
     "module": "ES2022",
-    "moduleResolution": "node",
+    "moduleResolution": "bundler",
+    "types": ["wicg-file-system-access", "webappsec-credential-management", "vite/client"],
     "strict": true,
     "noImplicitReturns": true,
     "allowSyntheticDefaultImports": true
