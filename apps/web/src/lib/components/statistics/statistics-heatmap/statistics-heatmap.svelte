@@ -51,7 +51,7 @@
   } from '$lib/functions/statistic-util';
   import { caluclatePercentage, dummyFn, limitToRange, pluralize } from '$lib/functions/utils';
   import { debounceTime, fromEvent, tap } from 'rxjs';
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import Fa from 'svelte-fa';
 
   interface Props {
@@ -86,7 +86,7 @@
   let heatmapDetailDataPopover = $state<Popover>()!;
   let monthLabels: HeatmapMonthLabel[] = $state([...monthLabelList]);
   let dayElementSize = $state(heatmapDayElementSize);
-  let heatmapYear = $state(today.getFullYear());
+  let heatmapYear = $state(untrack(() => today.getFullYear()));
   let globalHeatmapData: StatisticsHeatmapData | ReadingGoalsHeatmapData;
   const globalHeatmapDayData = new Map<
     string,

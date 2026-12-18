@@ -3,6 +3,7 @@
   "include": ["src", "test", "*"],
   "exclude": ["src/service-worker.ts", "src/service-worker"],
   "compilerOptions": {
+    "paths": { "$lib/*": ["./src/lib/*"] },
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "target": "ESNext",
     "module": "ES2022",

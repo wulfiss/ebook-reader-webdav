@@ -68,11 +68,11 @@
   const customReadingPointMenuItems: {
     label: string;
     action: any;
-  }[] = [
+  }[] = $derived([
     ...(hasCustomReadingPoint ? [{ label: 'Show Point', action: 'showCustomReadingPoint' }] : []),
     { label: 'Set Point', action: 'setCustomReadingPoint' },
     ...(hasCustomReadingPoint ? [{ label: 'Reset Point', action: 'resetCustomReadingPoint' }] : [])
-  ];
+  ]);
 
   let customReadingPointMenuElm = $state<Popover>()!;
 

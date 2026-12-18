@@ -21,7 +21,7 @@
   import { StorageKey } from '$lib/data/storage/storage-types';
   import { database, isOnline$ } from '$lib/data/store';
   import { faTriangleExclamation } from '@fortawesome/free-solid-svg-icons';
-  import { createEventDispatcher } from 'svelte';
+  import { createEventDispatcher, untrack } from 'svelte';
   import Fa from 'svelte-fa';
 
   interface Props {
@@ -36,7 +36,10 @@
     resolver: (arg0: StorageSourceSaveResult | undefined) => void;
   }
 
-  let {
+  const props: Props = $props();
+
+  // Compare the editable draft against the configuration that opened this dialog.
+  const {
     configuredName,
     configuredIsSyncTarget,
     configuredIsStorageSourceDefault,
@@ -46,7 +49,7 @@
     configuredStoredInManager,
     configuredEncryptionDisabled,
     resolver
-  }: Props = $props();
+  } = untrack(() => ({ ...props }));
 
   const dispatch = createEventDispatcher<{
     close: void;

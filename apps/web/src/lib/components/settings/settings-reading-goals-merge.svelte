@@ -22,7 +22,7 @@
     secondsToMinutes
   } from '$lib/functions/statistic-util';
   import { pluralize } from '$lib/functions/utils';
-  import { createEventDispatcher, onMount, tick } from 'svelte';
+  import { createEventDispatcher, onMount, tick, untrack } from 'svelte';
   import Fa from 'svelte-fa';
 
   interface Props {
@@ -37,7 +37,7 @@
   }>();
 
   let showSpinner = $state(true);
-  let newStartDate = $state(newReadingGoal.goalStartDate);
+  let newStartDate = $state(untrack(() => newReadingGoal.goalStartDate));
   let archiveReadingGoal = $state(false);
   let archiveDateEditable = $state(false);
   let archivalOptions: ReadingGoalArchivalOption[] = $state([]);

@@ -268,7 +268,7 @@
 
   let isLoading = $state(true);
   let today = $state(getStartHoursDate($startDayHoursForTracker$));
-  let todayKey = $state(getDateString(today));
+  let todayKey = $derived(getDateString(today));
   let statisticsTitleFilters = $state(new Map<string, boolean>());
   let titlesInStatisticsDateRange = $state(new Set<string>());
   let statisticsData: BookStatistic[] = $state([]);
@@ -796,7 +796,6 @@
       $lastStatisticsEndDate$
     ) {
       today = getStartHoursDate($startDayHoursForTracker$);
-      todayKey = getDateString(today);
 
       updateStatisticsData();
     }

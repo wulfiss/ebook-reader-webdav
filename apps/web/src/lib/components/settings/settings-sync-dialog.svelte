@@ -8,7 +8,7 @@
   import type { SyncSelection } from '$lib/data/dialog-manager';
   import { lastSyncedSettingsSource$, lastSyncedSettingsTarget$ } from '$lib/data/store';
   import { dummyFn } from '$lib/functions/utils';
-  import { createEventDispatcher } from 'svelte';
+  import { createEventDispatcher, untrack } from 'svelte';
   import Fa from 'svelte-fa';
 
   interface Props {
@@ -23,7 +23,7 @@
     close: void;
   }>();
 
-  const syncSources: SyncSelection[] = [
+  const syncSources: SyncSelection[] = $derived([
     { id: InternalStorageSources.INTERNAL_BROWSER, label: 'Browser DB', type: StorageKey.BROWSER },
     { id: InternalStorageSources.INTERNAL_ZIP, label: 'ZIP File', type: StorageKey.BACKUP },
     ...storageSources.map((storageSource) => ({
@@ -31,13 +31,21 @@
       label: `${storageSource.name} (${storageSource.type})`,
       type: storageSource.type
     }))
-  ];
+  ]);
 
   let selectedSource = $state(
-    syncSources.find((entry) => entry.id === $lastSyncedSettingsSource$)?.id || syncSources[0].id
+    untrack(
+      () =>
+        syncSources.find((entry) => entry.id === $lastSyncedSettingsSource$)?.id ||
+        syncSources[0].id
+    )
   );
   let selectedTarget = $state(
-    syncSources.find((entry) => entry.id === $lastSyncedSettingsTarget$)?.id || syncSources[1].id
+    untrack(
+      () =>
+        syncSources.find((entry) => entry.id === $lastSyncedSettingsTarget$)?.id ||
+        syncSources[1].id
+    )
   );
 
   let sources = $derived(

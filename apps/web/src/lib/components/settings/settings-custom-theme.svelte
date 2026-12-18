@@ -6,7 +6,7 @@
   import { buttonClasses } from '$lib/css-classes';
   import { customThemes$, theme$ } from '$lib/data/store';
   import { availableThemes, type CustomThemeValue, type ThemeOption } from '$lib/data/theme-option';
-  import { createEventDispatcher, onMount } from 'svelte';
+  import { createEventDispatcher, onMount, untrack } from 'svelte';
 
   interface Props {
     selectedTheme: string;
@@ -53,7 +53,7 @@
     }
   });
 
-  let themeToCopy = $state(existingThemes[0].id);
+  let themeToCopy = $state(untrack(() => existingThemes[0]?.id ?? ''));
   let themeName = $state('');
   let themeNameElm = $state<HTMLInputElement>()!;
 

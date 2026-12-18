@@ -350,15 +350,17 @@
     });
   });
 
-  if (autoBookmark) {
-    pageChange$
+  $effect(() => {
+    if (!autoBookmark) return;
+    const subscription = pageChange$
       .pipe(debounceTime(autoBookmarkTime * 1000), takeUntil(destroy$))
       .subscribe((isUser) => {
         if (isUser) {
           dispatch('bookmark');
         }
       });
-  }
+    return () => subscription.unsubscribe();
+  });
 
   currentSection$.pipe(distinctUntilChanged(), takeUntil(destroy$)).subscribe(() => {
     allowDisplay = false;
@@ -767,7 +769,7 @@
 <svelte:window onkeydown={onKeydown} onresize={() => (isResizing = true)} />
 
 <style lang="scss">
-  @import '../styles';
+  @use '../styles';
 
   .book-content {
     overflow: hidden;

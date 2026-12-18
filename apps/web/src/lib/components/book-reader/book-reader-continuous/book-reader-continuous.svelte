@@ -294,10 +294,11 @@
     destroy$.complete();
   });
 
-  if (browser) {
-    autoScrollerConcrete = new AutoScrollerContinuous(multiplier, verticalMode, destroy$, document);
-    autoScroller = autoScrollerConcrete;
-  }
+  onMount(() => {
+    const scroller = new AutoScrollerContinuous(multiplier, verticalMode, destroy$, document);
+    autoScrollerConcrete = scroller;
+    autoScroller = scroller;
+  });
 
   combineLatest([width$, height$])
     .pipe(
@@ -782,7 +783,7 @@
 />
 
 <style lang="scss">
-  @import '../styles';
+  @use '../styles';
 
   .book-content {
     :global(svg),

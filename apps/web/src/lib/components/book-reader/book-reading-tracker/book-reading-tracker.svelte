@@ -56,7 +56,7 @@
     tap,
     throttleTime
   } from 'rxjs';
-  import { createEventDispatcher, onDestroy, onMount, tick } from 'svelte';
+  import { createEventDispatcher, onDestroy, onMount, tick, untrack } from 'svelte';
   import { quintInOut } from 'svelte/easing';
   import { fly } from 'svelte/transition';
 
@@ -274,22 +274,26 @@
   let currentTimeGoal = $state(0);
   let currentCharacterGoal = $state(0);
   let statistics = new Map<string, BooksDbStatistic>();
-  let todayKey = $state(getDateKey($startDayHoursForTracker$));
-  let sessionStatistics = $state(getDefaultStatistic(bookTitle, todayKey));
-  let todaysStatistics = $state(getDefaultStatistic(bookTitle, todayKey));
-  let allTimeStatistics = getDefaultStatistic(bookTitle, todayKey);
+  // Keep session baselines stable as the reader advances and the day rolls over.
+  const initialDay = getDateKey($startDayHoursForTracker$);
+  const initialPosition = untrack(() => exploredCharCount);
+  const initialTitle = untrack(() => bookTitle);
+  let todayKey = $state(initialDay);
+  let sessionStatistics = $state(getDefaultStatistic(initialTitle, initialDay));
+  let todaysStatistics = $state(getDefaultStatistic(initialTitle, initialDay));
+  let allTimeStatistics = getDefaultStatistic(initialTitle, initialDay);
   let bookCompletionStatistics:
     | Omit<BooksDbStatistic, 'title' | 'lastStatisticModified'>
     | undefined = $state();
-  let bookStartDate = $state(todayKey);
+  let bookStartDate = $state(initialDay);
   let timeToFinishBook = $state('N/A');
-  let lastExploredCharCount = $state(exploredCharCount);
+  let lastExploredCharCount = $state(initialPosition);
   let previousLastExploredCharCount = $state(0);
   let trackingHistory: TrackingHistory[] = $state([]);
   let historyIndex = 0;
   let autoScrollerStatistics: BooksDbStatistic | undefined = $state();
   let autoScrollerTimer$: Observable<''> | undefined = $state();
-  let lastExploredCharCountScroller = $state(exploredCharCount);
+  let lastExploredCharCountScroller = $state(initialPosition);
   let statisticsToStore = $state(new Set<string>());
   let lastTrackerTick = 0;
   let lastTrackerFlushTime = 0;

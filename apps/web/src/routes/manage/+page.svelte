@@ -103,7 +103,7 @@
   let selectedBookIds: ReadonlySet<number> = $state(new Set());
   let selectMode = $state(false);
   let cancelToken = $state(new AbortController());
-  let cancelSignal = $state(cancelToken.signal);
+  let cancelSignal = $derived(cancelToken.signal);
   let cancelTooltip = $state('');
   let replicationProgress = $state(0);
   let replicationToProgress = $state(0);
@@ -373,7 +373,6 @@
     logger.clearHistory();
 
     cancelToken = new AbortController();
-    cancelSignal = cancelToken.signal;
   }
 
   function resetProgress() {

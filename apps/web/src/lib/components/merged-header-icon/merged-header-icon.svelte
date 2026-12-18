@@ -17,7 +17,7 @@
   }
 
   let {
-    leavePageLink = $bindable(''),
+    leavePageLink = '',
     items = [mergeEntries.MANAGE, mergeEntries.SETTINGS, mergeEntries.BUG_REPORT],
     mergeTo = mergeEntries.MANAGE,
     disableRouteNavigation = false
@@ -25,7 +25,7 @@
 
   const dispatch = createEventDispatcher<{ action: string }>();
 
-  const actionItems = items.filter((item) => item.routeId !== page.route.id);
+  const actionItems = $derived(items.filter((item) => item.routeId !== page.route.id));
 
   let menuElm = $state<Popover>()!;
 
@@ -47,13 +47,13 @@
     }
   }
 
-  if (actionItems.length === 1 && actionItems[0].routeId) {
-    leavePageLink = actionItems[0].routeId;
-  }
+  const directLink = $derived(
+    (actionItems.length === 1 && actionItems[0].routeId) || leavePageLink
+  );
 </script>
 
-{#if leavePageLink}
-  <a href={leavePageLink}>
+{#if directLink}
+  <a href={directLink}>
     <div class={baseIconClasses}>
       <Fa icon={mergeTo.icon} />
     </div>
