@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { indexId, loadIndex, publish } from '../apps/web/src/lib/data/storage/webdav-library.ts';
+import {
+  indexId,
+  loadIndex,
+  publish,
+  retireBook
+} from '../apps/web/src/lib/data/storage/webdav-library.ts';
 
 function fixture() {
   let serial = 0;
@@ -72,4 +77,24 @@ test('index cannot refer to unrelated WebDAV objects', async () => {
     JSON.stringify({ version: 1, title, files: [{ name: 'bookdata_1.zip', id: 'private.txt' }] })
   );
   await assert.rejects(loadIndex(client, id), /Invalid TTU entry/);
+});
+
+test('stale removal fails, current removal keeps a reusable marker and only retires payloads', async () => {
+  const client = fixture(),
+    title = '試験',
+    id = await indexId(title);
+  await publish(client, { id, title, files: [] }, 'bookdata_1.zip', 'book');
+  const old = await loadIndex(client, id);
+  await publish(client, old, 'progress_1.json', 'progress');
+  await assert.rejects(retireBook(client, old), /412/);
+  assert.equal(client.files.size, 3);
+  const current = await loadIndex(client, id);
+  await retireBook(client, current);
+  assert.deepEqual([...client.files.keys()], [id]);
+  const marker = await loadIndex(client, id);
+  assert.deepEqual(marker.files, []);
+  await assert.rejects(publish(client, current, 'progress_2.json', 'old'), /412/);
+  await publish(client, marker, 'bookdata_2.zip', 'new');
+  await assert.rejects(retireBook(client, current), /412/);
+  assert.equal((await loadIndex(client, id)).files[0].name, 'bookdata_2.zip');
 });

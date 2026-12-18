@@ -1,5 +1,6 @@
 """Run against a local preview with a clean Chromium profile and an in-memory DAV fixture."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlsplit
 import threading, hashlib, os
 from playwright.sync_api import sync_playwright
 errors = []
@@ -13,8 +14,8 @@ class DAV(BaseHTTPRequestHandler):
     def reply(self, status, data=b''):
         self.send_response(status)
         self.send_header('Access-Control-Allow-Origin', 'http://127.0.0.1:4188')
-        self.send_header('Access-Control-Allow-Headers', 'Authorization, Depth, Content-Type, If-Match, If-None-Match, Cache-Control, Pragma')
-        self.send_header('Access-Control-Allow-Methods', 'PUT,GET,DELETE,PROPFIND')
+        self.send_header('Access-Control-Allow-Headers', 'Authorization, Depth, Content-Type, If-Match, If-None-Match, Destination, Overwrite, Cache-Control, Pragma')
+        self.send_header('Access-Control-Allow-Methods', 'PUT,GET,DELETE,PROPFIND,MOVE')
         self.send_header('Access-Control-Expose-Headers', 'ETag')
         self.send_header('ETag', tag(data))
         self.end_headers()
@@ -31,14 +32,22 @@ class DAV(BaseHTTPRequestHandler):
         prev = files.get(self.path)
         if self.command == 'GET':
             return self.reply(200, prev) if prev else self.reply(404)
-        if prev is not None and self.headers.get('If-Match') != tag(prev):
+        if self.command == 'MOVE':
+            target = urlsplit(self.headers['Destination']).path
+            assert self.headers['Overwrite'] == 'F'
+            assert target == self.path.rsplit('.', 2)[0]
+            if target in files:
+                return self.reply(412)
+            files[target] = files.pop(self.path)
+            return self.reply(201)
+        if self.command == 'PUT' and prev is not None and self.headers.get('If-Match') and self.headers.get('If-Match') != tag(prev):
             return self.reply(412)
         if self.command == 'PUT':
             files[self.path] = data
             return self.reply(201, data)
         del files[self.path]
         self.reply(204)
-    do_GET = do_PUT = do_DELETE = do_PROPFIND = handle_dav
+    do_MOVE = do_GET = do_PUT = do_DELETE = do_PROPFIND = handle_dav
 
     def log_message(self, *args):
         pass

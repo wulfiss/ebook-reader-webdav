@@ -93,9 +93,12 @@ export async function publish(
     next = { id, name, etag: response.headers.get('etag') || undefined };
   }
   const files = [...index.files.filter((f) => f !== previous), next];
-  const body = new Blob([JSON.stringify({ version: 1, title: index.title, files })], {
-    type: 'application/json'
-  });
+  const body = new Blob(
+    [JSON.stringify({ version: 1, revision: crypto.randomUUID(), title: index.title, files })],
+    {
+      type: 'application/json'
+    }
+  );
   try {
     await client.write([index.id], body, index.etag, signal);
   } catch (error) {
@@ -112,4 +115,27 @@ export async function publish(
   if (previous?.etag && previous.id !== next.id)
     await client.remove([previous.id], previous.etag).catch(() => {});
   return next;
+}
+
+// An empty index preserves the ETag needed to safely recreate a removed title.
+// OpenCloud may ignore If-Match on DELETE, so never delete a shared name.
+export async function retireBook(client: Client, index: Index, signal?: AbortSignal) {
+  if (!index.etag || !index.title || index.id !== (await indexId(index.title))) {
+    throw new Error('Refresh the WebDAV library before deleting');
+  }
+  const marker = new Blob(
+    [
+      JSON.stringify({
+        version: 1,
+        revision: crypto.randomUUID(),
+        title: index.title,
+        files: []
+      })
+    ],
+    { type: 'application/json' }
+  );
+  await client.write([index.id], marker, index.etag, signal);
+  for (const file of index.files) {
+    if (file.etag) await client.remove([file.id], file.etag).catch(() => {});
+  }
 }

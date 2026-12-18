@@ -7,7 +7,7 @@ import { ApiStorageHandler } from './api-handler';
 import { BaseStorageHandler, type ExternalFile } from './base-handler';
 import { StorageKey, InternalStorageSources } from '../storage-types';
 import { createWebDavClient } from '../webdav-client';
-import { indexId, loadIndex, publish, type Index } from '../webdav-library';
+import { indexId, loadIndex, publish, retireBook, type Index } from '../webdav-library';
 import { unlockStorageData } from '../storage-source-manager';
 import { database, webDavStorageSource$ } from '$lib/data/store';
 import pLimit from 'p-limit';
@@ -80,7 +80,7 @@ export class WebDavStorageHandler extends ApiStorageHandler {
       this.titleToBookCard.clear();
       this.listed.clear();
       for (const book of books) {
-        if (!book) continue;
+        if (!book?.files.length) continue;
         this.titleToId.set(book.title, book.id);
         this.listed.set(book.id, book);
         const data = book.files.find((f) => f.name.startsWith('bookdata_'));
@@ -152,10 +152,7 @@ export class WebDavStorageHandler extends ApiStorageHandler {
     const index = this.listed.get(id);
     if (!index?.etag) throw new Error('Refresh the WebDAV library before deleting');
     const client = await this.connect();
-    await client.remove([id], index.etag);
-    for (const file of index.files) {
-      if (file.etag) await client.remove([file.id], file.etag).catch(() => {});
-    }
+    await retireBook(client, index, this.cancelSignal);
     this.listed.delete(id);
   }
 }

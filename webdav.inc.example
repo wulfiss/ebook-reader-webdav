@@ -1,10 +1,23 @@
-# Copy to webdav.inc. Replace the HTTPS URL with the folder URL, including the final slash.
+# Copy to webdav.inc. Replace BOTH occurrences of the HTTPS URL with the folder URL, including the final slash.
 # The destination is fixed by the administrator. No credentials belong here.
 location ^~ /reader-dav/ {
-  if ($request_method !~ ^(GET|PUT|PROPFIND|DELETE)$) { return 405; }
+  if ($request_method !~ ^(GET|PUT|PROPFIND|DELETE|MOVE)$) { return 405; }
   if ($http_authorization !~ "^Basic ") { return 401; }
-  if ($uri !~ "^/reader-dav/(ttu-(v1-[a-f0-9]{64}|goals-v1)\.json(\.[0-9a-f-]{36}\.bin)?)?$") { return 403; }
+  if ($uri !~ "^/reader-dav/(ttu-(v1-[a-f0-9]{64}|goals-v1)\.json(\.[0-9a-f-]{36}\.(bin|tmp))?)?$") { return 403; }
+  # Never accept a browser-supplied destination or delete a shared index.
+  set $operation "$request_method:$uri";
+  set $destination "";
+  if ($operation ~ "^MOVE:/reader-dav/(ttu-(v1-[a-f0-9]{64}|goals-v1)\.json)\.[0-9a-f-]{36}\.tmp$") {
+    set $destination "https://cloud.example.invalid/dav/spaces/SPACE-ID/Reader/$1";
+  }
+  set $move_check "$request_method:$destination";
+  if ($move_check = "MOVE:") { return 403; }
+  if ($operation ~ "^DELETE:.*\.json$") { return 403; }
+  set $write_check "$operation:$http_if_match";
+  if ($write_check ~ "^PUT:.*\.json:(|[*])$") { return 403; }
   set $listing "";
+  set $dav_depth "";
+  if ($request_method = PROPFIND) { set $dav_depth 1; }
   if ($request_method = PROPFIND) { set $listing yes; }
   if ($uri = /reader-dav/) { set $listing "${listing}root"; }
   if ($listing = root) { return 403; }
@@ -14,7 +27,9 @@ location ^~ /reader-dav/ {
   proxy_set_header Host $proxy_host;
   proxy_set_header Authorization $http_authorization;
   proxy_set_header Content-Type $content_type;
-  proxy_set_header Depth 1;
+  proxy_set_header Destination $destination;
+  proxy_set_header Overwrite F;
+  proxy_set_header Depth $dav_depth;
   proxy_set_header If-Match $http_if_match;
   proxy_set_header If-None-Match $http_if_none_match;
   proxy_ssl_server_name on;

@@ -51,7 +51,12 @@ export function createWebDavClient(endpoint: string, username: string, token: st
   }
 
   async function remove(path: string[], etag: string, signal?: AbortSignal) {
-    if (!path.length || !/^"[^"\r\n]*"$/.test(etag)) throw new Error('Missing strong WebDAV ETag');
+    if (
+      path.length !== 1 ||
+      !/\.[0-9a-f-]{36}\.(bin|tmp)$/.test(path[0]) ||
+      !/^"[^"\r\n]*"$/.test(etag)
+    )
+      throw new Error('Missing strong WebDAV ETag');
     await request('DELETE', path, { signal, headers: { 'If-Match': etag } }, [200, 204]);
   }
 
@@ -100,7 +105,36 @@ export function createWebDavClient(endpoint: string, username: string, token: st
       if (!path.length || (etag !== undefined && !/^"[^"\r\n]*"$/.test(etag))) {
         throw new Error('Expected a file path and an optional strong ETag');
       }
-      // Create only unless the caller supplies the exact version it read.
+      // Some DAV servers ignore If-None-Match on PUT. Only random objects
+      // can be uploaded directly. Publish shared names with a no-clobber MOVE.
+      if (!etag && path.length === 1 && /^ttu-(v1-[a-f0-9]{64}|goals-v1)\.json$/.test(path[0])) {
+        const staged = [path[0] + '.' + crypto.randomUUID() + '.tmp'];
+        const uploaded = await request(
+          'PUT',
+          staged,
+          {
+            body,
+            signal,
+            headers: { 'If-None-Match': '*' }
+          },
+          [201]
+        );
+        try {
+          return await request(
+            'MOVE',
+            staged,
+            {
+              signal,
+              headers: { Destination: new URL(path[0], root).href, Overwrite: 'F' }
+            },
+            [201]
+          );
+        } catch (error) {
+          const tag = uploaded.headers.get('etag');
+          if (tag) await remove(staged, tag).catch(() => {});
+          throw error;
+        }
+      }
       const headers: Record<string, string> = etag
         ? { 'If-Match': etag }
         : { 'If-None-Match': '*' };

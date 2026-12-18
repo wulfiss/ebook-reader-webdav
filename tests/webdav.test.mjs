@@ -59,3 +59,43 @@ test('WebDAV folder requests, conditional writes and redirects', async (t) => {
   await assert.rejects(client.write(file, body, '*'));
   assert.equal(calls.length, 6);
 });
+
+test('racing first publishers use MOVE without overwriting, even if PUT and DELETE ignore conditions', async (t) => {
+  const files = new Map();
+  const server = createServer(async (req, res) => {
+    let body = '';
+    for await (const part of req) body += part;
+    if (req.method === 'MOVE') {
+      const dst = new URL(req.headers.destination).pathname;
+      assert.equal(req.headers.overwrite, 'F');
+      assert.equal(dst, '/space%242/ttu-goals-v1.json');
+      if (files.has(dst)) return res.writeHead(412).end();
+      files.set(dst, files.get(req.url));
+      files.delete(req.url);
+    } else if (req.method === 'PUT') {
+      assert.match(req.url, /\.json\.[0-9a-f-]{36}\.tmp$/);
+      files.set(req.url, body);
+    } else {
+      assert.equal(req.method, 'DELETE');
+      assert.ok(req.url.endsWith('.tmp'));
+      files.delete(req.url);
+    }
+    res.writeHead(req.method === 'DELETE' ? 204 : 201, { ETag: '"1"' }).end();
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const client = createWebDavClient(
+    'http://127.0.0.1:' + server.address().port + '/space%242/',
+    'test',
+    'dummy'
+  );
+  const path = ['ttu-goals-v1.json'];
+  const results = await Promise.allSettled(
+    ['first', 'second'].map((v) => client.write(path, new Blob([v])))
+  );
+  const winner = results.findIndex((r) => r.status === 'fulfilled');
+  assert.ok(winner >= 0);
+  assert.match(results[1 - winner].reason.message, /412/);
+  await assert.rejects(client.remove(path, '"1"'));
+  assert.deepEqual([...files.values()], [winner === 0 ? 'first' : 'second']);
+});
