@@ -3,3 +3,9 @@
 **/node_modules
 **/build
 **/.svelte-kit
+
+.git
+**/.env*
+**/*.key
+**/*.pem
+webdav.inc

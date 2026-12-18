@@ -338,6 +338,11 @@
 
       return bookData;
     }),
+    // Load the bookmark before the reader mounts. A subscription created inside
+    // the rendered book can miss the first emission of this shared observable.
+    tap((book) => {
+      if (book) bookmarkData = database.getBookmark(book.id);
+    }),
     share()
   );
 
@@ -346,14 +351,6 @@
       if (!data) {
         goto(`${pagePath}${mergeEntries.MANAGE.routeId}`);
       }
-    }),
-    reduceToEmptyString()
-  );
-
-  const initBookmarkData$ = rawBookData$.pipe(
-    tap((rawBookData) => {
-      if (!rawBookData) return;
-      bookmarkData = database.getBookmark(rawBookData.id);
     }),
     reduceToEmptyString()
   );
@@ -1752,7 +1749,6 @@
     on:bookmark={bookmarkPage}
     on:trackerPause={() => pauseTracker(true)}
   />
-  {$initBookmarkData$ ?? ''}
   {$setBackgroundColor$ ?? ''}
   {$setWritingMode$ ?? ''}
   {$textSelector$ ?? ''}

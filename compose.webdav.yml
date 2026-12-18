@@ -1,0 +1,9 @@
+services:
+  ebook-reader:
+    volumes:
+      - type: bind
+        source: ./webdav.inc
+        target: /etc/nginx/reader.d/webdav.inc
+        read_only: true
+        bind:
+          create_host_path: false

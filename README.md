@@ -1,3 +1,5 @@
+> **WebDAV fork** — [OpenCloud setup, Docker deployment and testing](WEBDAV.md). The upstream hosted site below does not include this fork.
+
 <img src="assets/readme/icon.png" align="left" style="margin-right: 1rem;" alt="logo">
 
 ## ッツ Ebook Reader

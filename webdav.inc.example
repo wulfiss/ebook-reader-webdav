@@ -1,0 +1,28 @@
+# Copy to webdav.inc. Replace the HTTPS URL with the folder URL, including the final slash.
+# The destination is fixed by the administrator. No credentials belong here.
+location ^~ /reader-dav/ {
+  if ($request_method !~ ^(GET|PUT|PROPFIND|DELETE)$) { return 405; }
+  if ($http_authorization !~ "^Basic ") { return 401; }
+  if ($uri !~ "^/reader-dav/(ttu-(v1-[a-f0-9]{64}|goals-v1)\.json(\.[0-9a-f-]{36}\.bin)?)?$") { return 403; }
+  set $listing "";
+  if ($request_method = PROPFIND) { set $listing yes; }
+  if ($uri = /reader-dav/) { set $listing "${listing}root"; }
+  if ($listing = root) { return 403; }
+  client_max_body_size 512m;
+  proxy_pass https://cloud.example.invalid/dav/spaces/SPACE-ID/Reader/;
+  proxy_pass_request_headers off;
+  proxy_set_header Host $proxy_host;
+  proxy_set_header Authorization $http_authorization;
+  proxy_set_header Content-Type $content_type;
+  proxy_set_header Depth 1;
+  proxy_set_header If-Match $http_if_match;
+  proxy_set_header If-None-Match $http_if_none_match;
+  proxy_ssl_server_name on;
+  proxy_ssl_verify on;
+  proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+  proxy_ssl_verify_depth 5;
+  proxy_hide_header Set-Cookie;
+  proxy_redirect off;
+  proxy_read_timeout 120s;
+  add_header Cache-Control "private, no-store" always;
+}
